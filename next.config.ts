@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
+  logging: {
+    // Dev logs print every Server Function call with its arguments, which
+    // would put passwords from the auth actions into the terminal.
+    serverFunctions: false,
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {
