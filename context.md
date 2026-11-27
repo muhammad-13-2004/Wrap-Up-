@@ -37,8 +37,8 @@ first session; this file tracks what has actually been built.
 | 1 | Design system, landing page, login / signup / forgot-password UI | **Done**, design approved |
 | 2 | Real Supabase Auth, tested end to end | **Done**, user-tested |
 | 3 | Onboarding (6 steps) + `/preferences`, saved in Supabase | **Done**, user-tested + checked at 375 / 768 / desktop |
-| 4 | RSS ingestion, normalisation, dedupe | **Next** |
-| 5 | AI provider layer (Mistral / Ollama / Cloudflare), clustering, summaries | Planned |
+| 4 | RSS ingestion, normalisation, dedupe | **Done**, live runs verified; hourly scheduling needs a deployment |
+| 5 | AI provider layer, clustering, summaries | **Next** (needs a Mistral API key) |
 | 6 | Personalisation ranking + daily edition (`/newspaper`) | Planned |
 | 7 | Discover, story detail, search, saved | Planned |
 | 8 | PWA, hardening, tests, README, deploy docs | Planned |
@@ -219,6 +219,115 @@ Not built yet (deliberately):
   preview and the Urdu card are RTL so far. Full UI translation belongs
   with the newspaper / story screens.
 - Scheduled edition delivery at `edition_time` (Stage 6 + cron).
+
+## Stage 4 (News ingestion): status
+
+Feed check on 2026-11-27 (results recorded in `src/lib/ingestion/sources.ts`):
+- **Enabled (25 feeds):**
+  - Pakistan English: Dawn (Pakistan, Business, World, Sport, Tech),
+    Express Tribune (Pakistan, Business, Technology, Sports), Business
+    Recorder, APP National, Geo English.
+  - Pakistan Urdu: Jang, Express Urdu, BBC Urdu.
+  - Global: BBC (World, Business, Tech, Science, Health), NPR World,
+    TechCrunch, The Verge, Ars Technica, ScienceDaily.
+- **Disabled, with reasons in the config:**
+  - The News: stale feed, newest item Nov 2025.
+  - Geo Urdu: no RSS, redirects to the homepage.
+  - The Guardian: 403 to automated readers; respected, not bypassed.
+    Their Open Platform API is the supported route.
+  - Al Jazeera: connection reset from the dev network; re-check later.
+- Reuters and AP have no public RSS.
+
+Done (code):
+- [x] Migration `20261127000003_news.sql`:
+  - `news_sources`: definitions synced from config each run, plus runtime
+    state (etag, last_modified, failures). Signed-in users can read safe
+    columns only.
+  - `news_articles`: unique `url`, `title_fingerprint`,
+    `processing_status` (pending for Stage 5), generated `search`
+    tsvector ('simple' config, so it works for Urdu too), and a pg_trgm
+    title index for Stage 5 clustering. Readable by anon and
+    authenticated.
+  - `ingestion_runs`: per-run log with per-source details JSON; a partial
+    unique index allows only one 'running' row. No client access.
+- [x] `src/lib/ingestion/`:
+  - `sources.ts`: the registry.
+  - `fetch-feed.ts`: generic bot UA, ETag / If-Modified-Since, 10s timeout,
+    3 MB cap, one retry on 5xx / 429 / network errors.
+  - `parse-feed.ts`: rss-parser, with media:content, media:thumbnail and
+    content:encoded.
+  - `normalize.ts`:
+    - safe URL canonicalisation (keeps protocol, host and path; strips
+      tracking params and fragments; sorts params);
+    - HTML stripping and entity decoding;
+    - RFC 822 dates including two-digit years;
+    - Urdu detection by script;
+    - title fingerprint;
+    - image extraction;
+    - Zod validation; rejects items missing a title, URL or date, more than
+      7 days old, or more than 6 hours in the future.
+  - `dedupe.ts`: same URL, or same source and same fingerprint within 48h.
+  - `run.ts`:
+    - stale-run cleanup (15 min);
+    - minimum 2-minute gap between runs;
+    - 4 feeds at a time;
+    - per-source state updates and run log.
+- [x] `src/lib/supabase/admin.ts`: secret-key client (server-only, ingestion
+      only).
+- [x] `POST /api/ingest` (manual) and `GET /api/ingest` (schedulers):
+  - Bearer `CRON_SECRET`, checked with timingSafeEqual.
+  - 401 / 429 / 503 responses with clear messages.
+  - `revalidateTag("articles", "max")` when new rows are inserted.
+- [x] `npm run ingest` (`scripts/ingest.mjs`) calls the endpoint on the dev
+      server and prints a per-source report. `CRON_SECRET` was generated into
+      `.env.local`.
+- [x] Landing "Today's front page" now reads real headlines:
+  - `src/lib/news/queries.ts` uses `"use cache"` + tag `articles`; the
+    landing page shows as ISR (1 min) in the build.
+  - `pickFrontPage`: a lead with an image, at most 2 stories per
+    publisher, plus Urdu headlines (RTL).
+  - Clearly labelled "as the publishers wrote them, not yet summarised";
+    links open the original in a new tab.
+  - Falls back to the honest "presses aren't running" notice when there
+    are no articles.
+- [x] Vitest set up (`npm test`). 42 tests: normalisation, dates, Urdu,
+      images, validation, dedupe, real feed shapes (CDATA / media / Atom),
+      and the auth route helpers. All pass. typecheck, lint and build pass.
+- [x] Verified: the endpoint returns 401 without or with a wrong token, and
+      503 with a "run migration 0003" message while the tables are missing.
+
+Verified live (2026-11-27, after the user ran migration 0003 and added
+SUPABASE_SECRET_KEY):
+- [x] Run 1: 25/25 sources ok in 13.3s, 650 inserted, 40 duplicates,
+      133 rejected.
+- [x] DB check:
+  - 650 rows, 650 distinct URLs;
+  - 533 English / 117 Urdu, and 0 items from Urdu sources tagged English;
+  - 388 Pakistan / 262 global;
+  - 447 with images, 641 with descriptions;
+  - published range is the last 7 days;
+  - all `pending` for Stage 5.
+- [x] The `too_old` rejections are genuine: tribune-pakistan really
+      contains 2020 items ("01 Apr 20").
+- [x] The 2-minute gap returns 429 "too soon".
+- [x] Run 2: 1 new (a fresh Verge item), 503 duplicates, 8 sources answered
+      304 Not Modified (Tribune ×4, APP, TechCrunch, Ars, ScienceDaily).
+- [x] Landing headlines checked at desktop and 375 with no overflow; the
+      images load. Fixed two things during the check:
+  - Grid cells in the lower rows were misaligned (the first-child border
+    rule) and could double up with the section rule. Grid cells now use
+    spacing only.
+  - English "29 min ago" scrambled inside the RTL Urdu row. `TimeAgo` now
+    takes `lang` ("۳۰ منٹ پہلے" with Urdu digits) and wraps in `<bdi>`.
+- Visible proof Stage 5 is needed: Business Recorder and Dawn both carry
+  "Petrol price reduced by Re1" as separate items. Cross-publisher grouping
+  is Stage 5's job.
+
+Scheduling (not set up yet; needs a deployed URL):
+- Supabase `pg_cron` + `pg_net` calling
+  `GET https://<deployment>/api/ingest` with
+  `Authorization: Bearer <CRON_SECRET>` hourly.
+- Vercel Hobby cron only runs daily.
 
 ## Later stages: notes to remember
 

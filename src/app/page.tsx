@@ -8,8 +8,12 @@ import { ValueProps } from "@/components/landing/value-props";
 import { DatelineBar } from "@/components/site/dateline-bar";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+import { getLatestHeadlines, pickFrontPage } from "@/lib/news/queries";
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  // Cached ("use cache" + tag "articles"); refreshed after ingestion runs.
+  const frontPage = pickFrontPage(await getLatestHeadlines());
+
   return (
     <>
       <DatelineBar />
@@ -19,7 +23,7 @@ export default function LandingPage() {
         <CategoryMarquee />
         <HowItWorks />
         <ExploreCategories />
-        <EditionPreview />
+        <EditionPreview frontPage={frontPage} />
         <ValueProps />
         <FinalCta />
       </main>
