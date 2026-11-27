@@ -36,8 +36,8 @@ first session; this file tracks what has actually been built.
 | --- | --- | --- |
 | 1 | Design system, landing page, login / signup / forgot-password UI | **Done**, design approved |
 | 2 | Real Supabase Auth, tested end to end | **Done**, user-tested |
-| 3 | Onboarding (6 steps) + `/preferences`, saved in Supabase | **Next** |
-| 4 | RSS ingestion, normalisation, dedupe | Planned |
+| 3 | Onboarding (6 steps) + `/preferences`, saved in Supabase | **Done**, user-tested + checked at 375 / 768 / desktop |
+| 4 | RSS ingestion, normalisation, dedupe | **Next** |
 | 5 | AI provider layer (Mistral / Ollama / Cloudflare), clustering, summaries | Planned |
 | 6 | Personalisation ranking + daily edition (`/newspaper`) | Planned |
 | 7 | Discover, story detail, search, saved | Planned |
@@ -136,15 +136,94 @@ Known gaps / follow-ups:
 - No automated tests yet for `safeNextPath` / routing. Add them with Vitest in
   the testing stage.
 
+## Stage 3 (Onboarding + Preferences): status
+
+Done (code):
+- [x] Migration `supabase/migrations/20261127000002_preferences.sql`:
+  - `interests` (15 topics with Urdu names + 47 subtopics via
+    `parent_slug`; public read).
+  - `user_interests` (owner read / insert / delete).
+  - `user_preferences` (coverage pakistan|global|both, region, language
+    en|ur, reading_depth quick|balanced|in_depth, edition_time,
+    timezone, onboarding_step 1-6; owner read / insert / update).
+  - RPC `set_my_interests(text[])`: replaces a user's interests in one
+    transaction, as the caller (RLS applies).
+  - Idempotent seed.
+- [x] `src/lib/content/preferences.ts`: option lists (coverage, regions,
+      language, depth, edition times, tone cycle).
+      `src/lib/validation/preferences.ts`: per-step discriminated union and
+      the full `/preferences` form schema.
+- [x] `src/lib/preferences/queries.ts`:
+  - `getInterestCatalog()` uses `"use cache"` + `cacheLife("hours")` via a
+    cookie-less client (`src/lib/supabase/public.ts`).
+  - `getUserPreferences()` returns defaults when no row exists.
+- [x] `src/lib/preferences/actions.ts`:
+  - `saveOnboardingStep` (saves the step's data and advances
+    `onboarding_step`).
+  - `setOnboardingPosition` (Back).
+  - `completeOnboarding` (checks a prefs row and at least one interest,
+    then sets `profiles.onboarding_completed`).
+  - `updatePreferences`.
+  - Subtopics are only kept when their parent topic is selected.
+- [x] Pickers in `src/components/preferences/`: interest cards with
+      expanding subtopics, coverage + region select, language (Urdu card is
+      RTL in Nastaliq), reading depth + edition time. The honest note is
+      that scheduled delivery isn't on yet.
+- [x] `PersonalEditionPreview`: the paper's structure built from real
+      choices (sections, coverage, language with RTL masthead, depth,
+      time). No invented headlines.
+- [x] `/onboarding`: six steps.
+  - GSAP progress bar and step entrance; focus moves to each step heading.
+  - Fixed action bar.
+  - Resumes at the saved step after a refresh.
+  - `?interest=` pre-selects a topic when nothing is saved yet.
+- [x] `/preferences`: all sections plus account (name, email, log out),
+      sticky save bar with Discard, and an anchor nav on desktop.
+- [x] `/newspaper` now shows the saved setup. The AppHeader has
+      "My newspaper" / "Preferences" links once onboarded.
+- [x] typecheck, lint and build pass. Signed-out redirect for `/preferences`
+      works.
+
+Verified (2026-11-27):
+- [x] Migration 0002 applied by the user.
+- [x] The user completed all six steps in their own browser, and the rows
+      appear in `user_preferences` / `user_interests`. The server log shows
+      five step saves, then complete, then `/newspaper`. Before the
+      migration, the error page correctly showed the "run migration 0002"
+      message.
+- [x] Fixed a Next 16 warning: added `data-scroll-behavior="smooth"` to
+      `<html>` (the site uses CSS smooth scroll).
+
+- [x] Claude's check in the browser pane (the user is signed in there; never
+      log them out):
+  - `/newspaper` and `/preferences` at 375 / 768 / desktop with no
+    horizontal scroll; the header collapses to icons on mobile.
+  - Preferences save round-trip: a subtopic was added, saved, survived a
+    reload, then removed and saved again. The server log shows both POSTs.
+    The user's settings are back as they were.
+  - Signed-in `/onboarding` and `/login` both redirect to `/newspaper`.
+- [x] Fixed during that check:
+  - Interest grid rows stretched unselected cards next to an expanded one
+    (`items-start`).
+  - The "Saved" notice stayed forever; it now auto-hides after 4s.
+
+Not seen by Claude:
+- [ ] The onboarding-only parts (progress bar, fixed action bar, step
+      transitions, step-6 preview) at 375 / 768. The pickers inside them are
+      the same components checked on `/preferences`. To re-walk onboarding:
+      `update public.profiles set onboarding_completed = false where id = '<uuid>';`
+      Saved choices are kept and the flow resumes at the saved step.
+
+Not built yet (deliberately):
+- The whole interface switching to Urdu when language = ur. Only the
+  preview and the Urdu card are RTL so far. Full UI translation belongs
+  with the newspaper / story screens.
+- Scheduled edition delivery at `edition_time` (Stage 6 + cron).
+
 ## Later stages: notes to remember
 
-- **Stage 3 tables**: `interests` (seeded: technology, artificial-intelligence,
-  startups, business, finance, politics, science, health, education, culture,
-  arts, entertainment, sports, world-affairs, environment, plus subtopics),
-  `user_interests`, `user_preferences` (coverage, city, language, depth,
-  edition_time, timezone, onboarding_step). Landing category slugs in
-  `src/lib/content/categories.ts` already match these slugs. Signup's
-  `?interest=` should pre-select that interest in onboarding.
+- Landing category slugs in `src/lib/content/categories.ts` match the
+  `interests` slugs.
 - Supabase's built-in email sender is heavily rate-limited (a few per hour).
   Production needs custom SMTP.
 - **Vercel Hobby cron runs only once a day.** For hourly ingestion use

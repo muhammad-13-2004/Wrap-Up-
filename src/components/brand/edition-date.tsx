@@ -6,15 +6,15 @@ const noopSubscribe = () => () => {};
 
 type Format = "long" | "weekday" | "short";
 
-function formatToday(format: Format) {
+function formatToday(format: Format, locale: string) {
   const now = new Date();
   if (format === "weekday") {
-    return now.toLocaleDateString("en-GB", { weekday: "long" });
+    return now.toLocaleDateString(locale, { weekday: "long" });
   }
   if (format === "short") {
-    return now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return now.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
   }
-  return now.toLocaleDateString("en-GB", {
+  return now.toLocaleDateString(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -29,15 +29,18 @@ function formatToday(format: Format) {
 export function EditionDate({
   format = "long",
   fallback = "Today",
+  locale = "en-GB",
   className,
 }: {
   format?: Format;
   fallback?: string;
+  /** e.g. "ur-PK" for Urdu day names. */
+  locale?: string;
   className?: string;
 }) {
   const value = useSyncExternalStore(
     noopSubscribe,
-    () => formatToday(format),
+    () => formatToday(format, locale),
     () => null,
   );
   return <span className={className}>{value ?? fallback}</span>;

@@ -46,6 +46,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${fraunces.variable} ${manrope.variable} ${nastaliq.variable}`}
+      // Lets Next.js turn smooth scrolling off during route changes.
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
       <head>
