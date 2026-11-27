@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { SetupError } from "@/lib/auth/dal";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -57,7 +58,14 @@ export async function getInterestCatalog(): Promise<InterestNode[]> {
 /** The signed-in user's saved preferences, or defaults when none are saved yet. */
 export async function getUserPreferences(userId: string): Promise<UserPreferences> {
   await connection(); // request-time only (supabase-js reads the clock)
-  const supabase = await createSupabaseServerClient();
+  return loadPreferences(await createSupabaseServerClient(), userId);
+}
+
+/**
+ * Same as getUserPreferences, with an explicit client: the signed-in user's
+ * client (RLS) or, for scheduled jobs, the server's admin client.
+ */
+export async function loadPreferences(supabase: SupabaseClient, userId: string): Promise<UserPreferences> {
   const [prefs, interests] = await Promise.all([
     supabase
       .from("user_preferences")

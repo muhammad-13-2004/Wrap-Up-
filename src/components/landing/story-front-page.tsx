@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import { PublisherImage } from "@/components/news/publisher-image";
 import { TimeAgo } from "@/components/news/time-ago";
 import type { StoryCard } from "@/lib/news/queries";
 import { cn } from "@/lib/utils";
@@ -58,14 +59,7 @@ export function StoryFrontPage({ stories, categoryNames }: { stories: StoryCard[
     <>
       <div className="mt-8 grid gap-8 md:grid-cols-12">
         <article data-headline className="md:col-span-7">
-          <div className="relative aspect-[16/9] overflow-hidden rounded-lg bg-teal">
-            {lead.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={lead.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />
-            ) : (
-              <div className="halftone absolute inset-0 text-ink/25" />
-            )}
-          </div>
+          <PublisherImage src={lead.imageUrl} className="aspect-[16/9] rounded-lg" />
           <div className="mt-4">
             <Kicker story={lead} categoryNames={categoryNames} />
           </div>

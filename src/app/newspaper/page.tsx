@@ -1,98 +1,74 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { AppHeader, AppHeaderSkeleton } from "@/components/app/app-header";
-import { EditionDate } from "@/components/brand/edition-date";
-import { buttonStyles } from "@/components/ui/button";
+import type { CategoryNames, Lang } from "@/components/newspaper/labels";
+import { Newspaper } from "@/components/newspaper/newspaper";
 import { requireOnboardedUser } from "@/lib/auth/dal";
-import { COVERAGE_OPTIONS, DEPTH_OPTIONS, formatEditionTime } from "@/lib/content/preferences";
-import { getInterestCatalog, getUserPreferences } from "@/lib/preferences/queries";
+import { getTodayEdition } from "@/lib/editions/service";
+import { getInterestCatalog } from "@/lib/preferences/queries";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "My newspaper" };
 
 /**
- * Stage 3 version: shows the reader's saved setup. Stage 6 replaces the body
- * with the generated daily edition.
+ * The reader's daily edition. Built from already-summarised stories (no AI
+ * calls), saved per local day, and reused until preferences change or the
+ * reader refreshes. `?lang=en|ur` switches the reading language for this view.
  */
-export default function NewspaperPage() {
+export default function NewspaperPage({ searchParams }: PageProps<"/newspaper">) {
   return (
     <div className="min-h-dvh bg-paper">
-      <Suspense fallback={<AppHeaderSkeleton />}>
-        <NewspaperContent />
+      <Suspense fallback={<EditionSkeleton />}>
+        <NewspaperContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function NewspaperContent() {
+async function NewspaperContent({ searchParams }: Pick<PageProps<"/newspaper">, "searchParams">) {
   const user = await requireOnboardedUser("/newspaper");
-  const [catalog, prefs] = await Promise.all([getInterestCatalog(), getUserPreferences(user.id)]);
-  const sections = catalog.filter((t) => prefs.interests.includes(t.slug)).map((t) => t.name);
-  const coverage = COVERAGE_OPTIONS.find((c) => c.value === prefs.coverage)?.label;
-  const depth = DEPTH_OPTIONS.find((d) => d.value === prefs.readingDepth)?.label;
+  const [params, catalog, result] = await Promise.all([
+    searchParams,
+    getInterestCatalog(),
+    getTodayEdition(await createSupabaseServerClient(), user.id, "view"),
+  ]);
+
+  if (!result.ok) throw new Error(result.message);
+  const edition = result.edition;
+  const requested = typeof params.lang === "string" ? params.lang : null;
+  const lang: Lang = requested === "ur" || requested === "en" ? requested : edition.language;
+
+  const names: CategoryNames = {
+    order: catalog.map((t) => t.slug),
+    en: Object.fromEntries(catalog.map((t) => [t.slug, t.name])),
+    ur: Object.fromEntries(catalog.map((t) => [t.slug, t.nameUr ?? t.name])),
+  };
 
   return (
     <>
       <AppHeader user={user} current="/newspaper" />
-      <main className="wrap py-12 sm:py-16 lg:py-20">
-        <p className="kicker text-purple">
-          Your <EditionDate format="weekday" fallback="daily" /> edition
-        </p>
-        <h1 className="display mt-4 text-[clamp(2.6rem,8vw,6rem)]">
-          Good to see you{user.firstName ? `, ${user.firstName}` : ""}.
-        </h1>
+      <Newspaper edition={edition} names={names} lang={lang} firstName={user.firstName} />
+    </>
+  );
+}
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:items-start">
-          <div role="status" className="-rotate-1 rounded-2xl bg-yellow p-6 sm:p-8">
-            <p className="kicker">Stop the press</p>
-            <p className="display mt-3 text-[2rem] leading-[0.98]">Your first edition isn&apos;t printing yet.</p>
-            <p className="mt-3 leading-relaxed text-ink/80">
-              Your newspaper is set up. News collection and edition building are
-              still being switched on; your stories will appear here once they are.
-            </p>
+function EditionSkeleton() {
+  return (
+    <>
+      <AppHeaderSkeleton />
+      <div className="wrap py-12" aria-busy>
+        <span className="block h-3 w-48 animate-pulse rounded-full bg-ink/10" />
+        <span className="mt-6 block h-20 w-3/4 animate-pulse rounded-2xl bg-ink/10" />
+        <span className="mt-4 block h-5 w-1/2 animate-pulse rounded-full bg-ink/10" />
+        <div className="mt-12 grid gap-8 lg:grid-cols-12">
+          <span className="aspect-[16/10] animate-pulse rounded-xl bg-ink/8 lg:col-span-7" />
+          <div className="space-y-4 lg:col-span-5">
+            <span className="block h-4 w-24 animate-pulse rounded-full bg-ink/10" />
+            <span className="block h-10 w-full animate-pulse rounded-xl bg-ink/10" />
+            <span className="block h-24 w-full animate-pulse rounded-xl bg-ink/8" />
           </div>
-
-          <section aria-labelledby="setup-title" className="rounded-2xl bg-cream p-6 ring-1 ring-ink/10 sm:p-8">
-            <h2 id="setup-title" className="kicker">Your setup</h2>
-            <dl className="mt-4 space-y-4 text-[0.95rem]">
-              <div>
-                <dt className="font-bold">Sections</dt>
-                <dd className="mt-2 flex flex-wrap gap-1.5">
-                  {sections.map((s) => (
-                    <span key={s} className="rounded-full bg-ink px-3 py-1 text-xs font-bold text-paper">
-                      {s}
-                    </span>
-                  ))}
-                </dd>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <dt className="font-bold">Coverage</dt>
-                  <dd className="text-ink/75">
-                    {coverage}
-                    {prefs.region ? ` · ${prefs.region}` : ""}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-bold">Language</dt>
-                  <dd className="text-ink/75">{prefs.language === "ur" ? "اردو" : "English"}</dd>
-                </div>
-                <div>
-                  <dt className="font-bold">Reading style</dt>
-                  <dd className="text-ink/75">{depth}</dd>
-                </div>
-                <div>
-                  <dt className="font-bold">Edition time</dt>
-                  <dd className="text-ink/75">{formatEditionTime(prefs.editionTime)}</dd>
-                </div>
-              </div>
-            </dl>
-            <Link href="/preferences" className={buttonStyles({ variant: "outline", size: "sm", className: "mt-6" })}>
-              Change preferences
-            </Link>
-          </section>
         </div>
-      </main>
+      </div>
     </>
   );
 }

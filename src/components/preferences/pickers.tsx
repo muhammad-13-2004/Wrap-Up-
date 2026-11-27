@@ -173,9 +173,9 @@ export function ReadingPicker({
           onChange={(v) => onChange({ editionTime: v })}
           hint={
             <>
-              Times are in your timezone ({timezone.replace(/_/g, " ")}). Daily
-              delivery at this time is switched on in a later update; until then
-              your edition is prepared when you open it.
+              Times are in your timezone ({timezone.replace(/_/g, " ")}). Your
+              edition is prepared at this time once scheduled delivery is running
+              on the live site; until then it&apos;s prepared when you open it.
             </>
           }
         >

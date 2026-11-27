@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { EditionDate } from "@/components/brand/edition-date";
+import { PublisherImage } from "@/components/news/publisher-image";
 import { TimeAgo } from "@/components/news/time-ago";
 import { ArrowBadge, buttonStyles } from "@/components/ui/button";
 import { gsap } from "@/lib/animation/gsap";
@@ -60,22 +61,11 @@ function LeadStory({ h }: { h: Headline }) {
   return (
     <article data-headline className="md:col-span-7">
       <ExternalLink h={h} className="block">
-        <div className="relative aspect-[16/9] overflow-hidden rounded-lg bg-teal">
-          {h.imageUrl ? (
-            // Publisher images come from many domains; a plain <img> avoids
-            // proxying them and keeps the publisher as the source.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={h.imageUrl}
-              alt=""
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className="size-full object-cover transition-[scale] duration-700 ease-[var(--ease-editorial)] group-hover/link:scale-[1.03]"
-            />
-          ) : (
-            <div className="halftone absolute inset-0 text-ink/25" />
-          )}
-        </div>
+        <PublisherImage
+          src={h.imageUrl}
+          className="aspect-[16/9] rounded-lg"
+          imgClassName="transition-[scale] duration-700 ease-[var(--ease-editorial)] group-hover/link:scale-[1.03]"
+        />
         <Byline h={h} className="mt-4 text-coral-deep" />
         <h3 className="display mt-2 text-[clamp(1.8rem,3.6vw,2.8rem)] leading-[1] decoration-2 underline-offset-4 group-hover/link:underline">
           {h.title}

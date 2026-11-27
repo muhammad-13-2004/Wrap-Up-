@@ -39,8 +39,8 @@ first session; this file tracks what has actually been built.
 | 3 | Onboarding (6 steps) + `/preferences`, saved in Supabase | **Done**, user-tested + checked at 375 / 768 / desktop |
 | 4 | RSS ingestion, normalisation, dedupe | **Done**, live runs verified; hourly scheduling needs a deployment |
 | 5 | AI provider layer, clustering, summaries | **Working**, live-tested on 41 articles. Open: Urdu-only summary quality with gpt-oss-20b |
-| 6 | Personalisation ranking + daily edition (`/newspaper`) | Planned |
-| 7 | Discover, story detail, search, saved | Planned |
+| 6 | Personalisation ranking + daily edition (`/newspaper`) | **Done**, live edition checked at 375 / 768 / desktop, EN + UR; scheduling needs a deployment |
+| 7 | Discover, story detail, search, saved | **Next** |
 | 8 | PWA, hardening, tests, README, deploy docs | Planned |
 
 ---
@@ -479,6 +479,129 @@ on purpose; total AI spend about $0.004.
 
 Test helpers used (scratchpad, not in the repo): a feed checker, an ingest
 verifier, a story reviewer, an Urdu-petrol reset, and a re-test prep.
+
+## Stage 6 (Personalised edition): status
+
+User instruction: keep AI API usage low. Edition building makes **no** AI
+calls; only processing runs do, and those are capped.
+
+Done (code):
+- [x] Migration `20261127000005_editions.sql`:
+  - `editions`: one per user per local day (unique). Stores the
+    preferences hash, language, depth, counts, reading minutes, trigger
+    (on_demand / scheduled / refresh), generated_at and refresh_count.
+  - `edition_stories`: section (lead / briefing / topic / place /
+    must_know), section_key, position, score and reasons.
+  - Owner-only RLS on both.
+  - RPC `edition_candidates(since, interest_slugs, limit)` returns
+    stories from the last 48h with `interest_similarity`: the max cosine
+    to the reader's chosen interest embeddings, computed in SQL.
+- [x] `src/lib/personalization/rank.ts`: pure and explainable.
+  - Score = 0.40 interest + 0.20 geography + 0.20 freshness
+    (half-life 12h) + 0.10 importance + 0.10 diversity (greedy re-score).
+  - Interest:
+    - followed subtopic = 1;
+    - followed category = 0.85;
+    - otherwise the semantic similarity mapped from 0.38–0.62 onto at
+      most 0.70.
+  - Geography: the reader's region or city named in the text = 1, plus a
+    coverage match.
+  - Unsummarised stories are weighted ×0.85.
+  - The main paper only takes stories with interest ≥ 0.3. Thin days are
+    topped up to 3 with regional important stories, labelled.
+  - Must Know: up to 3 non-picked stories with importance ≥ 4 or 3+
+    sources.
+  - Size by depth: quick 8, balanced 12, in-depth 16.
+  - Every pick carries reasons ("You follow Cricket", "Reported by 3
+    outlets"…).
+- [x] `src/lib/editions/service.ts` `getTodayEdition(db, userId, mode)`:
+  - local date via Intl; the preferences hash covers interests,
+    coverage, region, language and depth (not edition time).
+  - **view** reuses today's edition unless the hash changed.
+  - **refresh** rebuilds, with a 2-minute cooldown and 20 per day.
+  - **scheduled** builds if missing.
+  - Works with the user's client (RLS) or the admin client.
+- [x] Routes:
+  - `GET /api/edition/today` and `POST /api/edition/refresh` (auth; 401
+    when signed out, verified);
+  - `GET /api/editions/scheduled` (CRON_SECRET; 401 without, verified);
+  - server action `refreshEdition`.
+- [x] Scheduling: `src/lib/editions/scheduled.ts` builds editions for
+      users whose local time is within an hour after their `edition_time`
+      and who have no edition yet. Needs a deployed URL and an hourly
+      scheduler. The preferences hint text was updated to say so.
+- [x] `/newspaper`:
+  - masthead with local date, "Your {weekday} Edition", greeting by local
+    time, reading minutes, story / source counts, and an EN / اردو view
+    switch (`?lang=`, view only);
+  - lead (image, summary, depth extras, sources, "Read at …", "Why
+    you're seeing this");
+  - Today's briefing (feature + list);
+  - a section per followed topic, then Pakistan Today / Global
+    Developments;
+  - a Must Know ink box;
+  - an edition footer (stories, sources, printed time, Refresh button
+    with cooldown, Preferences).
+  - Depth: quick shows the summary; balanced adds why it matters;
+    in-depth adds what happened, takeaways and unknowns.
+  - Urdu view: the original Urdu source headline when one exists
+    (attributed via sources) plus `summary_ur`, falling back to English.
+  - Honest empty state when nothing matches.
+  - GSAP: masthead block reveal (not SplitText, because the weekday is
+    client-rendered) and scroll reveals.
+- [x] Tests: 86 pass (ranking 11, scheduling / hash 6, plus earlier).
+      typecheck, lint and build pass.
+
+Data at this point:
+- One more small processing run: 60 articles → 50 new stories, 10
+  joined; 9 same-event checks (7 same); 3 summaries; $0.0016.
+  About 13 summarised + about 70 unsummarised stories; editions show both.
+- Noticed: 4 different Verge "Black Friday deals" posts merged into one
+  story (same-publisher listicles embed alike). Low priority; possible
+  fix is to require the LLM check for same-publisher pairs.
+- Processing 60 articles took 71s; keep cron batches ≤ 40 for Vercel's
+  60s limit (the GET default is 40).
+
+Live check (2026-11-28, after the user ran migration 0005; browser pane,
+user signed in):
+- The edition was built for a reader following technology, AI, politics,
+  sports and world affairs; both regions; Islamabad; balanced depth.
+  13 stories, 8 sources, 7 min.
+  - Lead: the Makkah Alliance meeting in Islamabad (You follow Politics ·
+    About Islamabad · 5 outlets).
+  - Briefing: tech, sports and politics.
+  - Politics section; Must Know: the petrol price (3 outlets).
+- Fixed after review (tests added from the real cases):
+  - Unsummarised stories were filed under "Pakistan Today" by feed region
+    (e.g. England v Australia T20, Serbia). Region sections now take AI-
+    labelled stories only; the rest go under "More from your sources"
+    (section `place`, key `more`).
+  - A weak semantic pick (interest 0.32) showed no reason. The relevance
+    threshold is now 0.35, the same as the reason threshold.
+  - "Major story today" on an importance-2 story. It now says "Widely
+    reported today" unless importance ≥ 4.
+  - Geo News images return HTML when embedded. A new `PublisherImage`
+    client component falls back to the halftone on error; used on the
+    newspaper and the landing page.
+  - The kicker said "1 outlets" for 4 articles from one publisher. It now
+    counts distinct publishers.
+  - The Urdu greeting punctuation now uses ، and ۔; the name sits in
+    `<bdi>`.
+- Refresh button verified: rebuilds the edition (trigger=refresh), then
+  shows "Refresh in 119s" (cooldown). No AI calls.
+- Verified at desktop and 375 / 768: no horizontal overflow. Urdu view
+  `?lang=ur`: "آپ کا ہفتہ ایڈیشن", Urdu section names, the lead headline
+  from the Urdu source, RTL.
+- 89 tests pass; typecheck, lint and build pass.
+
+Still open (later):
+- Urdu-only summaries with gpt-oss-20b (see Stage 5).
+- The Verge listicle over-merge.
+- Must Know and the place sections depend on AI labels. With only about 13
+  summarised stories, many picks are "not yet summarised". More
+  processing runs fill this out (each about $0.002).
+- The story detail page (Stage 7): "Read the story" currently links to the
+  publisher instead.
 
 ## Later stages: notes to remember
 
