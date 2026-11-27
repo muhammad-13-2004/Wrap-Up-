@@ -1,6 +1,6 @@
-import { timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
+import { rejectUnlessCron } from "@/lib/http/cron-auth";
 import { runIngestion } from "@/lib/ingestion/run";
 
 /**
@@ -12,23 +12,9 @@ import { runIngestion } from "@/lib/ingestion/run";
 
 export const maxDuration = 60;
 
-function authorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret || secret.length < 24) return false;
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  const a = Buffer.from(token);
-  const b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 async function handle(request: NextRequest, trigger: "cron" | "manual") {
-  if (!process.env.CRON_SECRET) {
-    return NextResponse.json({ ok: false, error: "CRON_SECRET isn't configured on the server." }, { status: 503 });
-  }
-  if (!authorized(request)) {
-    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-  }
+  const rejected = rejectUnlessCron(request);
+  if (rejected) return rejected;
 
   const summary = await runIngestion(trigger);
   if (!summary.ok) {

@@ -8,11 +8,21 @@ import { ValueProps } from "@/components/landing/value-props";
 import { DatelineBar } from "@/components/site/dateline-bar";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
-import { getLatestHeadlines, pickFrontPage } from "@/lib/news/queries";
+import { getFrontPageStories, getLatestHeadlines, pickFrontPage } from "@/lib/news/queries";
+import { getInterestCatalog } from "@/lib/preferences/queries";
+
+async function categoryNames(): Promise<Record<string, string>> {
+  try {
+    return Object.fromEntries((await getInterestCatalog()).map((t) => [t.slug, t.name]));
+  } catch {
+    return {}; // Catalogue not set up: stories fall back to a generic label.
+  }
+}
 
 export default async function LandingPage() {
-  // Cached ("use cache" + tag "articles"); refreshed after ingestion runs.
-  const frontPage = pickFrontPage(await getLatestHeadlines());
+  // All cached ("use cache"); refreshed when ingestion / processing runs add data.
+  const [headlines, stories, names] = await Promise.all([getLatestHeadlines(), getFrontPageStories(), categoryNames()]);
+  const frontPage = pickFrontPage(headlines);
 
   return (
     <>
@@ -23,7 +33,7 @@ export default async function LandingPage() {
         <CategoryMarquee />
         <HowItWorks />
         <ExploreCategories />
-        <EditionPreview frontPage={frontPage} />
+        <EditionPreview frontPage={frontPage} stories={stories} categoryNames={names} />
         <ValueProps />
         <FinalCta />
       </main>

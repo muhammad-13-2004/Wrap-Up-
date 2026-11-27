@@ -8,7 +8,8 @@ import { TimeAgo } from "@/components/news/time-ago";
 import { ArrowBadge, buttonStyles } from "@/components/ui/button";
 import { gsap } from "@/lib/animation/gsap";
 import { clipReveal, ease, revealWords, useEditorialMotion } from "@/lib/animation/motion";
-import type { Headline } from "@/lib/news/queries";
+import type { Headline, StoryCard } from "@/lib/news/queries";
+import { StoryFrontPage } from "./story-front-page";
 import { cn } from "@/lib/utils";
 
 /**
@@ -111,10 +112,20 @@ function SmallStory({ h, size = "md", inGrid = false }: { h: Headline; size?: "m
   );
 }
 
-export function EditionPreview({ frontPage }: { frontPage: FrontPage }) {
+export function EditionPreview({
+  frontPage,
+  stories = [],
+  categoryNames = {},
+}: {
+  frontPage: FrontPage;
+  stories?: StoryCard[];
+  categoryNames?: Record<string, string>;
+}) {
   const ref = useRef<HTMLElement>(null);
   const { lead, rest, urdu } = frontPage;
-  const hasNews = Boolean(lead);
+  // Summarised stories once there are enough of them; raw headlines until then.
+  const storyMode = stories.length >= 3;
+  const hasNews = storyMode || Boolean(lead);
   const publishers = Array.from(new Set([lead, ...rest, ...urdu].filter(Boolean).map((h) => h!.publisher)));
 
   useEditorialMotion(ref, (root) => {
@@ -156,7 +167,7 @@ export function EditionPreview({ frontPage }: { frontPage: FrontPage }) {
           <div className="flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.14em] text-muted">
             <span>Vol. 1</span>
             <EditionDate className="hidden sm:inline" fallback="Today" />
-            <span>{hasNews ? "Latest headlines" : "Daily edition"}</span>
+            <span>{storyMode ? "Top stories" : hasNews ? "Latest headlines" : "Daily edition"}</span>
           </div>
           <div
             className="mt-3 text-center font-serif text-[clamp(3rem,9vw,7rem)] font-[700] leading-none tracking-[-0.05em]"
@@ -165,12 +176,16 @@ export function EditionPreview({ frontPage }: { frontPage: FrontPage }) {
             Wrap<span className="italic">Up</span>
           </div>
           <div className="mt-4 border-y-4 border-double border-ink py-2 text-center text-xs font-bold">
-            {hasNews
-              ? "Headlines as the publishers wrote them. Not yet summarised; each links to the original story."
-              : "Stories from the publishers we read, grouped and explained"}
+            {storyMode
+              ? "Each story groups the coverage from several publishers, explained in plain language."
+              : hasNews
+                ? "Headlines as the publishers wrote them. Not yet summarised; each links to the original story."
+                : "Stories from the publishers we read, grouped and explained"}
           </div>
 
-          {hasNews && lead ? (
+          {storyMode ? (
+            <StoryFrontPage stories={stories} categoryNames={categoryNames} />
+          ) : hasNews && lead ? (
             <>
               <div className="mt-8 grid gap-8 md:grid-cols-12">
                 <LeadStory h={lead} />

@@ -38,7 +38,7 @@ first session; this file tracks what has actually been built.
 | 2 | Real Supabase Auth, tested end to end | **Done**, user-tested |
 | 3 | Onboarding (6 steps) + `/preferences`, saved in Supabase | **Done**, user-tested + checked at 375 / 768 / desktop |
 | 4 | RSS ingestion, normalisation, dedupe | **Done**, live runs verified; hourly scheduling needs a deployment |
-| 5 | AI provider layer, clustering, summaries | **Next** (needs a Mistral API key) |
+| 5 | AI provider layer, clustering, summaries | **Working**, live-tested on 41 articles. Open: Urdu-only summary quality with gpt-oss-20b |
 | 6 | Personalisation ranking + daily edition (`/newspaper`) | Planned |
 | 7 | Discover, story detail, search, saved | Planned |
 | 8 | PWA, hardening, tests, README, deploy docs | Planned |
@@ -328,6 +328,157 @@ Scheduling (not set up yet; needs a deployed URL):
   `GET https://<deployment>/api/ingest` with
   `Authorization: Bearer <CRON_SECRET>` hourly.
 - Vercel Hobby cron only runs daily.
+
+## Stage 5 (AI: grouping + summaries): status
+
+Decisions (from the user):
+- LLM: **Groq** with `openai/gpt-oss-20b` (instead of Mistral, for now).
+- Embeddings: **Cloudflare Workers AI** `@cf/baai/bge-m3` (1024 dims,
+  multilingual).
+- **Keep live testing small**: the model costs money. Use `--limit` /
+  `--summaries` and the caps `AI_MAX_CALLS_PER_RUN=12`,
+  `AI_MAX_CALLS_PER_DAY=200` in `.env.local`.
+- Preferences matching (Stage 6) uses the LLM's category/topic labels from
+  our fixed list, plus embedding similarity to the shared interest
+  catalogue as a secondary signal. User data is never embedded or sent to
+  the AI.
+
+Facts checked:
+- Groq docs: gpt-oss-20b supports strict `json_schema`. All fields must be
+  required and `additionalProperties:false`; use nulls, not optional
+  fields. `reasoning_effort` low/medium/high. $0.075 / $0.30 per million
+  in/out tokens.
+- Cloudflare REST: `POST /accounts/{id}/ai/run/@cf/baai/bge-m3`, body
+  `{ text: string[] }`, returns `result.data: number[][]`. The free tier
+  is 10k neurons per day.
+- Live smoke test (2026-11-27):
+  - Embeddings are 1024 dims.
+  - EN vs UR petrol story = **0.811**; petrol vs cricket = 0.33 / 0.30.
+  - Groq strict JSON via AI SDK 7 works: 248 tokens, 0.5s.
+  - So cross-language pairs land just under the 0.82 auto-join line and go
+    to the LLM same-event check (intended).
+
+Done (code):
+- [x] Migration `20261127000004_stories.sql`:
+  - pgvector; `news_articles.embedding` / `processing_error`;
+    `interests.embedding`.
+  - `stories`: summaries en/ur, what_happened, why_it_matters,
+    key_takeaways, reported_claims jsonb, unknowns, category / topics /
+    geography / importance, source / publisher counts,
+    summarized_source_count, status, ai_model / ai_error, centroid
+    embedding with an HNSW index, search tsvector.
+  - `story_sources`: an article belongs to exactly one story.
+  - `match_stories()` RPC (service_role only).
+  - `processing_runs` (one running at a time) and `ai_calls` (every call
+    logged with tokens).
+  - Public read on stories and story_sources.
+- [x] `src/lib/ai/`:
+  - `types.ts` (LanguageProvider / EmbeddingProvider / AIProviderError);
+  - providers `groq.ts` (AI SDK 7 `generateText` + `Output.object`, strict
+    JSON, reasoningEffort low, 60s timeout), `cloudflare.ts` (batches of
+    50, one retry), `ollama.ts` (local option);
+  - `index.ts` picks providers from env and reports missing keys clearly.
+  - To add Mistral later, write one adapter.
+- [x] `src/lib/processing/`:
+  - `cluster.ts` rules:
+    - similarity ≥ 0.82 and ≤ 48h apart → join;
+    - 0.70–0.82, or ≥ 0.82 but 48–72h apart → LLM same-event check;
+    - below that → new story;
+    - more than 72h apart → never joined.
+    - If the check can't run (budget, rate limit), a new story is
+      created; we never merge without a verdict.
+  - `story-schema.ts`: a loose schema for the model, then
+    `finalizeStory`, which drops invented source IDs (rejecting output
+    with none), filters topics to the catalogue, clamps importance, and
+    keeps no Urdu summary rather than a non-Urdu one.
+  - `prompts.ts`:
+    - only titles and descriptions are sent, with short refs A1, A2…;
+    - anti-fabrication rules; attributed claims;
+    - repetition is not confirmation; list unknowns.
+  - `summarize.ts`: AiBudget; one retry that tells the model what was
+    wrong; stops on rate limit.
+  - `run.ts`: embeds interests once, embeds a limited batch, clusters
+    oldest first, summarises up to `maxSummaries`, logs everything and
+    estimates cost.
+- [x] `POST /api/process` (body `{articleLimit, sources, maxSummaries}`)
+      and `GET` (cron defaults 40 / 10). Shared bearer check in
+      `src/lib/http/cron-auth.ts`. `npm run process -- --limit N --summaries N --sources a,b`
+      prints decisions with similarities and reasons, summaries, tokens and
+      cost.
+- [x] Landing: `getFrontPageStories()` (tag `stories`). With at least 3
+      processed stories, "Today's front page" switches to story cards:
+      category, outlets count, summary, "Reported by …" linking each
+      original, the Urdu lead summary, and an AI disclosure note.
+      Otherwise it falls back to raw headlines.
+- [x] Tests: 64 pass. Fake provider covers retry, give-up, rate limit and
+      budget; also clustering bands / time window, the source-ID guard,
+      the Urdu guard, prompts, and the Cloudflare response parser. Vitest
+      aliases `server-only` to a stub.
+
+Live testing (2026-11-27, migration 0004 applied by the user). Kept small
+on purpose; total AI spend about $0.004.
+
+- **Run 1** (28 articles; Dawn Business / Pakistan, Business Recorder,
+  Express Urdu):
+  - 23 stories. 5 correct cross-publisher merges: petrol, Makkah pact,
+    Karachi rescue, SBP coin, ADB loan. No wrong merges; unrelated pairs
+    scored 0.28–0.56.
+  - 7/8 summaries ok; $0.0016; 82s.
+  - The 4 multi-source summaries were checked by hand against their sources:
+    numbers, names and places all match, claims are attributed, and every
+    source ID was valid.
+- Problems found in run 1, and the fixes (each has a test built from the real
+  case):
+  - Building rescue filed as business/companies; a crime story failed on a
+    made-up category. `category` is now nullable ("null if nothing
+    fits").
+  - Makkah-pact story tagged `ai-policy`. Topics are now kept only if
+    their parent is the chosen category; embeddings cover cross-category
+    relevance in Stage 6.
+  - Urdu summary used "قتل" (murder) for collapse deaths. A prompt rule now
+    requires جاں بحق / ہلاک.
+  - Groq "does not match the expected schema" was treated as a provider
+    error, so no retry. It's now `invalid_output`, retried with feedback.
+  - Urdu petrol (0.637) never reached a same-event check.
+    `considerCrossLanguage: 0.60` when the candidate story has no
+    article in the article's language.
+  - 82s run. Summaries now run in parallel (2), article status updates
+    are batched, and the last targeted run took 10s.
+  - Groq tokens-per-minute limit hit at 3 parallel summaries. Now waits
+    once for Groq's "try again in Xs" (≤ 20s); the concurrency is 2.
+- **Run 2** (12 Urdu articles): cross-language merges confirmed with LLM
+  reasons:
+  - Jang Zardari → Dawn story (0.658);
+  - BBC Urdu and Express Urdu Makkah → English story (0.725, 0.764).
+  - The LLM wrongly split the Express Urdu Karachi rescue ("Admin Society"
+    vs "Baloch Colony", the same rescued man Adil). The prompt now says
+    neighbouring place names plus the same named people mean the same
+    event. That article was reset to pending; not re-tested yet.
+- **Run 3** (targeted, `--stories`):
+  - The Urdu petrol article merged into the English petrol story via the
+    LLM check (now Dawn, BR and Express Urdu).
+  - 3 Urdu-only summaries re-written: improved but still wrong.
+    "Prime Minister and FM Ishaq Dar" (should be Deputy PM), "Senator
+    **Asif** Dar" (should be Ishaq), "Maki Arthur" (should be Mickey).
+- **Conclusion: gpt-oss-20b is accurate on English-sourced stories, but
+  unreliable with names and titles when the only source is Urdu.**
+  Options for the user: try `openai/gpt-oss-120b` (also strict-JSON
+  capable; check price) on the same 3 stories via `--stories`, or don't
+  write English summaries for Urdu-only stories (show the original
+  headline instead).
+- Landing story mode checked at desktop and 375, no overflow. "Reported
+  by …" links work, and the Zardari lead summary matches Dawn exactly.
+  Note: in dev, a `"use cache"` entry created before the migration kept
+  serving `[]` until a server restart. Production refreshes on cacheLife
+  plus `revalidateTag`.
+- Added `storyIds` to `/api/process` (`npm run process -- --stories a,b`)
+  to (re)summarise specific stories first.
+- Old data: "Man rescued alive…" still has category business (summarised
+  before the fix). It refreshes when it gains 2+ sources, or via
+  `--stories`.
+
+Test helpers used (scratchpad, not in the repo): a feed checker, an ingest
+verifier, a story reviewer, an Urdu-petrol reset, and a re-test prep.
 
 ## Later stages: notes to remember
 
