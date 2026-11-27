@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WrapUp
 
-## Getting Started
+**Your world. Your news. Your WrapUp.**
 
-First, run the development server:
+WrapUp is a personalized digital newspaper. Readers choose their interests,
+region (Pakistan, global or both) and language (English or Urdu), and get a
+daily edition built around them, with every story linked to its original
+publishers.
+
+## Status
+
+| Stage | Scope | State |
+| --- | --- | --- |
+| 1 | Design system, landing page, auth screens (UI) | Done |
+| 2 | Real Supabase Auth (signup, verification, login, reset, protected routes) | Next |
+| 3 | Onboarding and preferences saved in Supabase | Planned |
+| 4+ | RSS ingestion, AI summaries, editions, discover, search, saved, PWA | Planned |
+
+The auth forms validate input but are **not connected yet**: submitting shows
+an explicit "Sign-in isn't connected yet" message. Nothing is faked. The
+landing page's "Today's front page" shows an honest "presses aren't running"
+notice until news ingestion exists.
+
+## Stack
+
+- Next.js 16 (App Router, Cache Components), React 19, TypeScript (strict)
+- Tailwind CSS v4 with an editorial token set in `src/app/globals.css`
+- GSAP + ScrollTrigger + SplitText via `@gsap/react`
+- React Hook Form + Zod, Lucide icons
+- Fonts: Fraunces (headlines), Manrope (UI and body), Noto Nastaliq Urdu
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # nothing required for Stage 1
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Scripts: `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project layout
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+  app/                      routes (landing, (auth)/login|signup|forgot-password)
+  components/
+    brand/                  logo, stamp, client-side edition date
+    site/                   header (desktop + mobile menu), footer, dateline
+    landing/                landing page sections
+    auth/                   auth shell, forms, illustrations
+    ui/                     button styles, form fields, alerts
+  lib/
+    animation/              GSAP registration + reusable motion helpers
+    auth/auth-service.ts    single entry point the forms call (Supabase in Stage 2)
+    content/categories.ts   landing categories (slugs match onboarding interests)
+    validation/auth.ts      Zod schemas for auth forms
+```
 
-## Learn More
+## Motion
 
-To learn more about Next.js, take a look at the following resources:
+All decorative motion goes through `useEditorialMotion`
+(`src/lib/animation/motion.ts`), which runs inside a GSAP context scoped to the
+component, only when `prefers-reduced-motion: no-preference`, and reverts
+everything on unmount. Elements marked `data-intro` start hidden only when JS
+is running and motion is allowed, so there is no flash and no hidden content
+for reduced-motion or no-JS readers.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Scroll entrances use `fromTo` with explicit end values so an element always
+settles at rest. GSAP never animates an element that also has a CSS transform
+transition, or a node owned by a Suspense-streamed child.
