@@ -1,0 +1,53 @@
+/** Story page labels in both languages. Story analysis fields are written in English. */
+export const STORY_LABELS = {
+  en: {
+    back: "Back",
+    firstReported: "First reported",
+    updated: "Updated",
+    reports: (articles: number, outlets: number) =>
+      `${articles} ${articles === 1 ? "report" : "reports"} from ${outlets} ${outlets === 1 ? "outlet" : "outlets"}`,
+    headlineFrom: (p: string) => `Headline as published by ${p}`,
+    imageNote: "Image from one of the reports below",
+    whatHappened: "What happened",
+    whyItMatters: "Why it matters",
+    claims: "Claims, as reported",
+    claimsNote: "Who said what. Repeating a claim isn't confirming it.",
+    claimsNone: "The reports didn't carry claims attributed to anyone in particular.",
+    unknowns: "What's still unclear",
+    unknownsNone: "WrapUp didn't find open questions in these reports. That doesn't mean there aren't any.",
+    takeaways: "Key takeaways",
+    everySource: "Every source on this story",
+    sourcesNote: "Original reporting, oldest first. Links open the publisher's site.",
+    related: "Related stories",
+    notSummarisedTitle: "Not summarised yet",
+    notSummarisedBody:
+      "WrapUp hasn't written a summary for this story yet. Below is every report covering it, with headlines exactly as the publishers wrote them.",
+    aiNote: (model: string | null, used: number, total: number) =>
+      `Summary written by AI${model ? ` (${model})` : ""} using ${used} of ${total} ${total === 1 ? "report" : "reports"}, and only what those reports said. Check the originals before relying on it.`,
+    englishOnly: "",
+  },
+  ur: {
+    back: "واپس",
+    firstReported: "پہلی رپورٹ",
+    updated: "تازہ ترین",
+    reports: (articles: number, outlets: number) => `${outlets} ذرائع سے ${articles} رپورٹس`,
+    headlineFrom: (p: string) => `${p} کی شائع کردہ سرخی`,
+    imageNote: "تصویر نیچے دی گئی رپورٹس میں سے ایک سے",
+    whatHappened: "کیا ہوا",
+    whyItMatters: "یہ کیوں اہم ہے",
+    claims: "دعوے، جیسے رپورٹ ہوئے",
+    claimsNote: "کس نے کیا کہا۔ کسی دعوے کو دہرانا اس کی تصدیق نہیں۔",
+    claimsNone: "ان رپورٹس میں کسی سے منسوب دعوے شامل نہیں تھے۔",
+    unknowns: "ابھی کیا واضح نہیں",
+    unknownsNone: "ان رپورٹس میں کوئی کھلا سوال نہیں ملا، لیکن اس کا مطلب یہ نہیں کہ کوئی سوال باقی نہیں۔",
+    takeaways: "اہم نکات",
+    everySource: "اس خبر کے تمام ذرائع",
+    sourcesNote: "اصل رپورٹس، پرانی پہلے۔ لنک ناشر کی ویب سائٹ پر کھلتے ہیں۔",
+    related: "متعلقہ خبریں",
+    notSummarisedTitle: "ابھی خلاصہ نہیں بنا",
+    notSummarisedBody: "WrapUp نے ابھی اس خبر کا خلاصہ نہیں لکھا۔ نیچے اس پر تمام رپورٹس ہیں، سرخیاں بالکل ویسی جیسی ناشرین نے لکھیں۔",
+    aiNote: (model: string | null, used: number, total: number) =>
+      `یہ خلاصہ AI${model ? ` (${model})` : ""} نے ${total} میں سے ${used} رپورٹس سے لکھا، صرف انہی کی معلومات سے۔ اس پر بھروسہ کرنے سے پہلے اصل رپورٹس دیکھیں۔`,
+    englishOnly: "تفصیلات انگریزی میں ہیں",
+  },
+} as const;

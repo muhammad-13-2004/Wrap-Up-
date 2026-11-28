@@ -56,6 +56,13 @@
     overflow-x: clip;
   }
 
+  /* Room for the phone tab bar (AppHeader) so it never covers the last line. */
+  @media (width < 48rem) {
+    body:has([data-bottom-nav]) {
+      padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    }
+  }
+
   ::selection {
     background-color: var(--color-yellow);
     color: var(--color-ink);

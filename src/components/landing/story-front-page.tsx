@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { PublisherImage } from "@/components/news/publisher-image";
 import { TimeAgo } from "@/components/news/time-ago";
@@ -63,7 +64,7 @@ export function StoryFrontPage({ stories, categoryNames }: { stories: StoryCard[
           <div className="mt-4">
             <Kicker story={lead} categoryNames={categoryNames} />
           </div>
-          <h3 className="display mt-2 text-[clamp(1.8rem,3.6vw,2.8rem)] leading-[1]">{lead.headline}</h3>
+          <h3 className="display mt-2 text-[clamp(1.8rem,3.6vw,2.8rem)] leading-[1]"><Link href={`/story/${lead.id}`} className="decoration-coral decoration-2 underline-offset-[0.18em] hover:underline">{lead.headline}</Link></h3>
           {lead.summaryEn && <p className="mt-3 leading-relaxed text-ink/80">{lead.summaryEn}</p>}
           <SourcesLine story={lead} className="mt-3" />
         </article>
@@ -72,7 +73,7 @@ export function StoryFrontPage({ stories, categoryNames }: { stories: StoryCard[
           {side.map((s) => (
             <article data-headline key={s.id} className="border-t border-ink/12 pt-4 first:border-t-0 first:pt-0">
               <Kicker story={s} categoryNames={categoryNames} />
-              <h3 className="mt-1.5 font-serif text-[1.3rem] font-[620] leading-[1.15] tracking-[-0.01em]">{s.headline}</h3>
+              <h3 className="mt-1.5 font-serif text-[1.3rem] font-[620] leading-[1.15] tracking-[-0.01em]"><Link href={`/story/${s.id}`} className="decoration-coral decoration-2 underline-offset-[0.18em] hover:underline">{s.headline}</Link></h3>
               {s.summaryEn && <p className="mt-2 line-clamp-3 text-[0.92rem] leading-relaxed text-ink/75">{s.summaryEn}</p>}
               <SourcesLine story={s} className="mt-2" />
             </article>
@@ -85,7 +86,7 @@ export function StoryFrontPage({ stories, categoryNames }: { stories: StoryCard[
           {bottom.map((s) => (
             <article data-headline key={s.id}>
               <Kicker story={s} categoryNames={categoryNames} />
-              <h3 className="mt-1.5 font-serif text-[1.1rem] font-[620] leading-[1.2]">{s.headline}</h3>
+              <h3 className="mt-1.5 font-serif text-[1.1rem] font-[620] leading-[1.2]"><Link href={`/story/${s.id}`} className="decoration-coral decoration-2 underline-offset-[0.18em] hover:underline">{s.headline}</Link></h3>
               <SourcesLine story={s} className="mt-2" />
             </article>
           ))}

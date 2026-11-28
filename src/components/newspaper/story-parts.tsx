@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Fragment } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { PublisherImage } from "@/components/news/publisher-image";
 import { TimeAgo } from "@/components/news/time-ago";
@@ -52,21 +54,24 @@ export function Sources({ story, lang, className }: { story: EditionStory; lang:
   const shown = [...byPublisher.entries()].slice(0, 3);
   const more = byPublisher.size - shown.length;
   return (
-    <p className={cn("text-[0.8rem] leading-relaxed text-muted", lang === "ur" && "font-urdu leading-[2]", className)}>
+    <p dir={lang === "ur" ? "rtl" : undefined} className={cn("text-[0.8rem] leading-relaxed text-muted", lang === "ur" && "font-urdu leading-[2]", className)}>
       {L.reportedBy}{" "}
       {shown.map(([publisher, url], i) => (
-        <span key={publisher} dir="ltr" className="font-sans">
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-bold text-ink underline decoration-ink/25 underline-offset-2 hover:decoration-coral"
-          >
-            {publisher}
-            <span className="sr-only"> (opens the original article)</span>
-          </a>
-          {i < shown.length - 1 ? ", " : ""}
-        </span>
+        <Fragment key={publisher}>
+          {/* Publisher names stay left-to-right; the separator follows the line's direction. */}
+          <bdi dir="ltr" className="font-sans">
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-ink underline decoration-ink/25 underline-offset-2 hover:decoration-coral"
+            >
+              {publisher}
+              <span className="sr-only"> (opens the original article)</span>
+            </a>
+          </bdi>
+          {i < shown.length - 1 ? (lang === "ur" ? "، " : ", ") : ""}
+        </Fragment>
       ))}
       {more > 0 && ` ${L.more(more)}`}
     </p>
@@ -166,16 +171,30 @@ export function Headline({
   story,
   lang,
   className,
+  as: Tag = "h3",
+  link = true,
 }: {
   story: EditionStory;
   lang: Lang;
   className?: string;
+  as?: "h1" | "h2" | "h3";
+  /** Link the headline to the full story page. */
+  link?: boolean;
 }) {
   const h = storyHeadline(story, lang);
   return (
-    <h3 dir={h.dir} lang={h.lang} className={cn(h.lang === "ur" ? "font-urdu leading-[1.9]" : "font-serif", className)}>
-      {h.text}
-    </h3>
+    <Tag dir={h.dir} lang={h.lang} className={cn(h.lang === "ur" ? "font-urdu leading-[1.9]" : "font-serif", className)}>
+      {link ? (
+        <Link
+          href={`/story/${story.id}`}
+          className="decoration-coral decoration-2 underline-offset-[0.18em] hover:underline focus-visible:underline"
+        >
+          {h.text}
+        </Link>
+      ) : (
+        h.text
+      )}
+    </Tag>
   );
 }
 

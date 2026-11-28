@@ -3,7 +3,7 @@
 Handoff notes for whoever picks this up next (human or Claude). Keep this file
 current: update it at the end of every stage or significant change.
 
-Last updated: 2026-11-27 (end of Stage 2)
+Last updated: 2026-11-28 (Stage 7 done, live-checked)
 
 ---
 
@@ -32,16 +32,16 @@ first session; this file tracks what has actually been built.
 
 ## Stage status
 
-| Stage | Scope | Status |
-| --- | --- | --- |
-| 1 | Design system, landing page, login / signup / forgot-password UI | **Done**, design approved |
-| 2 | Real Supabase Auth, tested end to end | **Done**, user-tested |
-| 3 | Onboarding (6 steps) + `/preferences`, saved in Supabase | **Done**, user-tested + checked at 375 / 768 / desktop |
-| 4 | RSS ingestion, normalisation, dedupe | **Done**, live runs verified; hourly scheduling needs a deployment |
-| 5 | AI provider layer, clustering, summaries | **Working**, live-tested on 41 articles. Open: Urdu-only summary quality with gpt-oss-20b |
-| 6 | Personalisation ranking + daily edition (`/newspaper`) | **Done**, live edition checked at 375 / 768 / desktop, EN + UR; scheduling needs a deployment |
-| 7 | Discover, story detail, search, saved | **Next** |
-| 8 | PWA, hardening, tests, README, deploy docs | Planned |
+| Stage | Scope                                                            | Status                                                                                        |
+| ----- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 1     | Design system, landing page, login / signup / forgot-password UI | **Done**, design approved                                                                     |
+| 2     | Real Supabase Auth, tested end to end                            | **Done**, user-tested                                                                         |
+| 3     | Onboarding (6 steps) + `/preferences`, saved in Supabase         | **Done**, user-tested + checked at 375 / 768 / desktop                                        |
+| 4     | RSS ingestion, normalisation, dedupe                             | **Done**, live runs verified; hourly scheduling needs a deployment                            |
+| 5     | AI provider layer, clustering, summaries                         | **Working**, live-tested on 41 articles. Open: Urdu-only summary quality with gpt-oss-20b     |
+| 6     | Personalisation ranking + daily edition (`/newspaper`)           | **Done**, live edition checked at 375 / 768 / desktop, EN + UR; scheduling needs a deployment |
+| 7     | Discover, story detail, search, saved                            | **Done**, migration 0006 applied; live-checked signed in at 375 / 768 / desktop               |
+| 8     | PWA, hardening, tests, README, deploy docs                       | Planned                                                                                       |
 
 ---
 
@@ -76,6 +76,7 @@ email confirmation is ON, Google provider is OFF, signups enabled.
 `.env.local` has the URL + publishable key (values are quoted, which is fine).
 
 Done:
+
 - [x] `@supabase/supabase-js` 2.119 + `@supabase/ssr`.
 - [x] `src/lib/supabase/env.ts` (env check + "not configured" message),
       `server.ts`, `client.ts`, `proxy.ts` (session refresh with `getClaims`).
@@ -108,6 +109,7 @@ Done:
       typecheck, lint and build pass.
 
 Confirmed working (2026-11-27):
+
 - [x] Migration applied. A read of `profiles` with the publishable key returns
       401 / 42501, so the table exists and anon is blocked.
 - [x] The user signed up in their own browser, clicked the confirmation link,
@@ -127,6 +129,7 @@ Confirmed working (2026-11-27):
       a session exists in the browser pane.
 
 Known gaps / follow-ups:
+
 - If an email link fails, Supabase may put the error in the URL hash
   (`#error=...`), which the server can't read; `/auth/callback` only handles
   query params. Consider a small client handler on `/login` if users hit it.
@@ -139,6 +142,7 @@ Known gaps / follow-ups:
 ## Stage 3 (Onboarding + Preferences): status
 
 Done (code):
+
 - [x] Migration `supabase/migrations/20261127000002_preferences.sql`:
   - `interests` (15 topics with Urdu names + 47 subtopics via
     `parent_slug`; public read).
@@ -185,6 +189,7 @@ Done (code):
       works.
 
 Verified (2026-11-27):
+
 - [x] Migration 0002 applied by the user.
 - [x] The user completed all six steps in their own browser, and the rows
       appear in `user_preferences` / `user_interests`. The server log shows
@@ -208,6 +213,7 @@ Verified (2026-11-27):
   - The "Saved" notice stayed forever; it now auto-hides after 4s.
 
 Not seen by Claude:
+
 - [ ] The onboarding-only parts (progress bar, fixed action bar, step
       transitions, step-6 preview) at 375 / 768. The pickers inside them are
       the same components checked on `/preferences`. To re-walk onboarding:
@@ -215,6 +221,7 @@ Not seen by Claude:
       Saved choices are kept and the flow resumes at the saved step.
 
 Not built yet (deliberately):
+
 - The whole interface switching to Urdu when language = ur. Only the
   preview and the Urdu card are RTL so far. Full UI translation belongs
   with the newspaper / story screens.
@@ -223,6 +230,7 @@ Not built yet (deliberately):
 ## Stage 4 (News ingestion): status
 
 Feed check on 2026-11-27 (results recorded in `src/lib/ingestion/sources.ts`):
+
 - **Enabled (25 feeds):**
   - Pakistan English: Dawn (Pakistan, Business, World, Sport, Tech),
     Express Tribune (Pakistan, Business, Technology, Sports), Business
@@ -239,6 +247,7 @@ Feed check on 2026-11-27 (results recorded in `src/lib/ingestion/sources.ts`):
 - Reuters and AP have no public RSS.
 
 Done (code):
+
 - [x] Migration `20261127000003_news.sql`:
   - `news_sources`: definitions synced from config each run, plus runtime
     state (etag, last_modified, failures). Signed-in users can read safe
@@ -298,6 +307,7 @@ Done (code):
 
 Verified live (2026-11-27, after the user ran migration 0003 and added
 SUPABASE_SECRET_KEY):
+
 - [x] Run 1: 25/25 sources ok in 13.3s, 650 inserted, 40 duplicates,
       133 rejected.
 - [x] DB check:
@@ -324,6 +334,7 @@ SUPABASE_SECRET_KEY):
   is Stage 5's job.
 
 Scheduling (not set up yet; needs a deployed URL):
+
 - Supabase `pg_cron` + `pg_net` calling
   `GET https://<deployment>/api/ingest` with
   `Authorization: Bearer <CRON_SECRET>` hourly.
@@ -332,6 +343,7 @@ Scheduling (not set up yet; needs a deployed URL):
 ## Stage 5 (AI: grouping + summaries): status
 
 Decisions (from the user):
+
 - LLM: **Groq** with `openai/gpt-oss-20b` (instead of Mistral, for now).
 - Embeddings: **Cloudflare Workers AI** `@cf/baai/bge-m3` (1024 dims,
   multilingual).
@@ -344,6 +356,7 @@ Decisions (from the user):
   the AI.
 
 Facts checked:
+
 - Groq docs: gpt-oss-20b supports strict `json_schema`. All fields must be
   required and `additionalProperties:false`; use nulls, not optional
   fields. `reasoning_effort` low/medium/high. $0.075 / $0.30 per million
@@ -359,6 +372,7 @@ Facts checked:
     to the LLM same-event check (intended).
 
 Done (code):
+
 - [x] Migration `20261127000004_stories.sql`:
   - pgvector; `news_articles.embedding` / `processing_error`;
     `interests.embedding`.
@@ -486,6 +500,7 @@ User instruction: keep AI API usage low. Edition building makes **no** AI
 calls; only processing runs do, and those are capped.
 
 Done (code):
+
 - [x] Migration `20261127000005_editions.sql`:
   - `editions`: one per user per local day (unique). Stores the
     preferences hash, language, depth, counts, reading minutes, trigger
@@ -553,6 +568,7 @@ Done (code):
       typecheck, lint and build pass.
 
 Data at this point:
+
 - One more small processing run: 60 articles → 50 new stories, 10
   joined; 9 same-event checks (7 same); 3 summaries; $0.0016.
   About 13 summarised + about 70 unsummarised stories; editions show both.
@@ -564,6 +580,7 @@ Data at this point:
 
 Live check (2026-11-28, after the user ran migration 0005; browser pane,
 user signed in):
+
 - The edition was built for a reader following technology, AI, politics,
   sports and world affairs; both regions; Islamabad; balanced depth.
   13 stories, 8 sources, 7 min.
@@ -595,6 +612,7 @@ user signed in):
 - 89 tests pass; typecheck, lint and build pass.
 
 Still open (later):
+
 - Urdu-only summaries with gpt-oss-20b (see Stage 5).
 - The Verge listicle over-merge.
 - Must Know and the place sections depend on AI labels. With only about 13
@@ -602,6 +620,110 @@ Still open (later):
   processing runs fill this out (each about $0.002).
 - The story detail page (Stage 7): "Read the story" currently links to the
   publisher instead.
+
+## Stage 7 (Discover, story page, search, saved): status
+
+Done (code):
+
+- [x] Migration `20261128000006_discover.sql`:
+  - `saved_stories` (user_id, story_id, saved_at), owner-only RLS
+    (select / insert / delete). anon revoked.
+  - `search_tsquery(text)`: free text to a prefix tsquery
+    ("petrol pri" → `'petrol':* & 'pri':*`); tsquery operator characters
+    are stripped so user input can't break the query.
+  - `browse_stories(...)`: one function for Discover and Search. Filters:
+    text (story headline/summaries **or** any article's title /
+    description / publisher), category (AI label, or the feed section for
+    unsummarised stories), subtopic, geography, language (`languages`
+    array), publisher. Sort `latest`, or `relevant` = text rank when
+    searching, else followed interest + importance + outlets + freshness.
+    Returns `setof stories`, so PostgREST embeds `story_sources`.
+  - `related_stories(id, n)`: cosine distance < 0.4 (similarity > 0.6)
+    within ±7 days; same category if the story has no embedding.
+  - Indexes for story_sources(story_id), publisher, languages, topics.
+  - All functions are security invoker (RLS applies).
+- [x] `src/lib/stories/`: `filters.ts` (pure URL parsing / building,
+      tested), `queries.ts` (`browseStories`, `suggestStories`, `getStory`,
+      `getRelatedStories` cached under tag `stories`; `getSavedIds`,
+      `listSavedStories` with the reader's client), `actions.ts`
+      (`setStorySaved`, idempotent), `publishers.ts` (from the feed registry).
+- [x] `/story/[id]` (public, so stories can be shared): kicker, headline
+      (Urdu source headline in `?lang=ur`, attributed), first reported /
+      updated / "N reports from M outlets", Save, "Read at" (prefers a
+      source in the reading language), image, summary, What happened,
+      Why it matters, Claims as reported (quote cards with who said it),
+      What's still unclear (says so honestly when empty), Key takeaways,
+      AI note with model and "N of M reports", every source oldest first
+      (title, time, Urdu badge, description), related stories.
+      Unsummarised stories get an honest yellow note plus all sources.
+      Signed-out visitors see a guest header; Save links to login.
+- [x] `/discover`: category chips (scroll sideways on phones, wrap from
+      `sm`), subtopic chips, Where / Language / Sort segmented links,
+      pager. All filters are plain links in the URL.
+- [x] `/search`: combobox search box (ARIA, arrow keys, Escape) with
+      recent searches (localStorage, per device), topic and publisher
+      matches (local), headline matches from `GET /api/search/suggest`
+      (debounced 220ms). Results use the same filters plus removable
+      topic / publisher chips. Empty state shows recent searches and
+      topic / publisher chips.
+- [x] `/saved`: newest first, "Saved <date>", pager, empty state.
+- [x] Bookmark button (`SaveButton`, optimistic with rollback) on story
+      cards, the story page, and the newspaper's lead / briefing / section
+      stories. Headlines everywhere (newspaper, landing, cards) link to
+      `/story/[id]`; the lead has a "Full story" button.
+- [x] App navigation: Edition / Discover / Search / Saved / Settings. Top
+      bar from `md` (icons, labels at `xl`), a bottom tab bar on phones
+      (`data-bottom-nav`; globals.css pads the body for it).
+- [x] `/discover` and `/search` added to protected routes.
+- [x] 99 tests pass (10 new for filters). typecheck, lint and build pass.
+
+Checked by Claude (2026-11-28, signed out in the browser pane):
+
+- Story page EN and UR at desktop, 768 and 375: no horizontal overflow.
+  Fixed: Urdu meta row needed `dir="rtl"`; "Read at" picked the oldest
+  (Urdu) source in English view.
+- `/discover?category=sports` signed out → `/login?next=...` (kept).
+
+Verified live (2026-11-28, after the user ran migration 0006; user signed
+in to the browser pane):
+
+- [x] RPCs: latest, text ("petrol" → the 3-outlet petrol story), prefix
+      ("bab" → Babar Azam), Urdu text, junk input (`&|!():*<>'\` → no
+      error, no rows), publisher, language, category, relevant + interests
+      (politics first). `related_stories` on the Makkah story returns 4
+      sensible neighbours. anon reading `saved_stories` → 401 / 42501.
+- [x] Discover: category chip → subtopic row appears, filters combine
+      (Pakistan + اردو + Most relevant → 17 Urdu cards, politics first).
+- [x] Search: typing "pak" suggests a topic, a publisher and 5 headlines;
+      ArrowDown + Enter opens the topic; recent searches recorded and shown
+      on the empty search page; publisher search works.
+- [x] Save from Discover → appears on /saved with "Saved 28 Nov, 14:15" →
+      unsave → gone after reload. (The test save was removed again.)
+- [x] No horizontal overflow at 375 / 768 on Discover, Search, Saved,
+      the story page, /newspaper and /preferences; desktop checked at 1280.
+      Tab bar at < 768 with body padding; icon nav from 768.
+- Fixed during the check:
+  - **Search missed most news**: 579 of 679 articles weren't grouped into
+    stories yet, so "cricket" found nothing. Search now also lists
+    matching *ungrouped* headlines ("Latest headlines, not grouped yet",
+    linking to the publisher), via `searchUngroupedHeadlines` and the
+    articles' existing `search` column with `prefixTsquery` (same rules as
+    the SQL function, tested).
+  - "No results" heading above those headlines → "Results".
+  - Search box fetched suggestions on page load; now only while open.
+  - Urdu "رپورٹ:" sources line had commas in the wrong places (LTR line,
+    commas inside the English names). Now RTL with "، " outside the names.
+    This also fixes the newspaper's Urdu view.
+  - Recent searches could duplicate (`%20` vs `+`); one encoding now.
+- Browser-pane gotchas: screenshots sometimes stay stale until a resize;
+  a *background* tab never swaps in streamed Suspense content (React waits
+  for requestAnimationFrame), so front the tab before reading it.
+
+Noticed, not fixed (clustering, Stage 5):
+
+- Related stories for the Makkah story include "Pakistan, KSA, Turkiye
+  reaffirm commitment to collective defence…", which is the same event and
+  should have been merged.
 
 ## Later stages: notes to remember
 

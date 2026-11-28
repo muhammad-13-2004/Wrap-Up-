@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AppHeader, AppHeaderSkeleton } from "@/components/app/app-header";
-import type { CategoryNames, Lang } from "@/components/newspaper/labels";
+import { categoryNames, type Lang } from "@/components/newspaper/labels";
 import { Newspaper } from "@/components/newspaper/newspaper";
 import { requireOnboardedUser } from "@/lib/auth/dal";
 import { getTodayEdition } from "@/lib/editions/service";
 import { getInterestCatalog } from "@/lib/preferences/queries";
+import { getSavedIds } from "@/lib/stories/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "My newspaper" };
@@ -27,27 +28,25 @@ export default function NewspaperPage({ searchParams }: PageProps<"/newspaper">)
 
 async function NewspaperContent({ searchParams }: Pick<PageProps<"/newspaper">, "searchParams">) {
   const user = await requireOnboardedUser("/newspaper");
-  const [params, catalog, result] = await Promise.all([
-    searchParams,
-    getInterestCatalog(),
-    getTodayEdition(await createSupabaseServerClient(), user.id, "view"),
-  ]);
+  const db = await createSupabaseServerClient();
+  const [params, catalog, result] = await Promise.all([searchParams, getInterestCatalog(), getTodayEdition(db, user.id, "view")]);
 
   if (!result.ok) throw new Error(result.message);
   const edition = result.edition;
   const requested = typeof params.lang === "string" ? params.lang : null;
   const lang: Lang = requested === "ur" || requested === "en" ? requested : edition.language;
 
-  const names: CategoryNames = {
-    order: catalog.map((t) => t.slug),
-    en: Object.fromEntries(catalog.map((t) => [t.slug, t.name])),
-    ur: Object.fromEntries(catalog.map((t) => [t.slug, t.nameUr ?? t.name])),
-  };
+  const names = categoryNames(catalog);
+  const storyIds = [edition.lead, ...edition.briefing, ...edition.sections.flatMap((s) => s.stories)]
+    .filter((s): s is NonNullable<typeof s> => Boolean(s))
+    .map((s) => s.id);
+  // Bookmarks are a nice-to-have here: before migration 0006, show none rather than fail.
+  const savedIds = await getSavedIds(db, user.id, storyIds).catch(() => new Set<string>());
 
   return (
     <>
       <AppHeader user={user} current="/newspaper" />
-      <Newspaper edition={edition} names={names} lang={lang} firstName={user.firstName} />
+      <Newspaper edition={edition} names={names} lang={lang} firstName={user.firstName} savedIds={savedIds} />
     </>
   );
 }

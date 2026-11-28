@@ -13,6 +13,7 @@ export const LABELS = {
     reportedBy: "Reported by",
     more: (n: number) => `+ ${n} more`,
     readAt: (p: string) => `Read at ${p}`,
+    fullStory: "Full story",
     whyItMatters: "Why it matters",
     whatHappened: "What happened",
     takeaways: "Key takeaways",
@@ -37,6 +38,7 @@ export const LABELS = {
     reportedBy: "رپورٹ:",
     more: (n: number) => `+ مزید ${n}`,
     readAt: (p: string) => `${p} پر پڑھیں`,
+    fullStory: "پوری خبر",
     whyItMatters: "یہ کیوں اہم ہے",
     whatHappened: "کیا ہوا",
     takeaways: "اہم نکات",
@@ -70,3 +72,12 @@ export function categoryTag(category: string | null, order: string[]) {
 }
 
 export type CategoryNames = { order: string[]; en: Record<string, string>; ur: Record<string, string> };
+
+/** Category display names in both languages, from the interests catalogue. */
+export function categoryNames(catalog: { slug: string; name: string; nameUr: string | null }[]): CategoryNames {
+  return {
+    order: catalog.map((t) => t.slug),
+    en: Object.fromEntries(catalog.map((t) => [t.slug, t.name])),
+    ur: Object.fromEntries(catalog.map((t) => [t.slug, t.nameUr ?? t.name])),
+  };
+}

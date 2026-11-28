@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { Languages, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, Languages, SlidersHorizontal } from "lucide-react";
+import { SaveButton } from "@/components/stories/save-button";
 import type { EditionSection, EditionStory, EditionView } from "@/lib/editions/service";
 import { cn } from "@/lib/utils";
 import { Greeting, LocalTime, LongDate, NewspaperMotion, RefreshButton, Weekday } from "./client-parts";
 import { categoryTag, LABELS, type CategoryNames, type Lang } from "./labels";
 import { Depth, Headline, Kicker, ReadOriginal, Reasons, Sources, StoryImage, Summary } from "./story-parts";
 
-type Props = { edition: EditionView; names: CategoryNames; lang: Lang; firstName: string | null };
+type Props = { edition: EditionView; names: CategoryNames; lang: Lang; firstName: string | null; savedIds: Set<string> };
 
 function sectionTitle(section: EditionSection, names: CategoryNames, lang: Lang) {
   const L = LABELS[lang];
@@ -38,7 +39,7 @@ function LanguageSwitch({ lang }: { lang: Lang }) {
   );
 }
 
-function LeadStory({ story, edition, names, lang }: { story: EditionStory; edition: EditionView; names: CategoryNames; lang: Lang }) {
+function LeadStory({ story, edition, names, lang, saved }: { story: EditionStory; edition: EditionView; names: CategoryNames; lang: Lang; saved: boolean }) {
   return (
     <section data-reveal className="wrap grid gap-8 py-10 lg:grid-cols-12 lg:gap-12 lg:py-14" aria-labelledby="lead-title">
       <StoryImage story={story} className="aspect-[16/10] lg:col-span-7" />
@@ -51,8 +52,18 @@ function LeadStory({ story, edition, names, lang }: { story: EditionStory; editi
         <Summary story={story} lang={lang} className="mt-4 text-[1.08rem]" />
         <Depth story={story} depth={edition.readingDepth} lang={lang} />
         <Sources story={story} lang={lang} className="mt-4" />
-        <div className="mt-5 flex flex-wrap items-center gap-4">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Link
+            href={`/story/${story.id}`}
+            className="group inline-flex items-center gap-2 rounded-full bg-yellow px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-yellow-deep"
+          >
+            <span className={cn(lang === "ur" && "font-urdu")}>{LABELS[lang].fullStory}</span>
+            <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 rtl:rotate-180" />
+          </Link>
           <ReadOriginal story={story} lang={lang} />
+          <SaveButton storyId={story.id} initialSaved={saved} signedIn />
+        </div>
+        <div className="mt-3">
           <Reasons story={story} lang={lang} />
         </div>
       </div>
@@ -60,7 +71,7 @@ function LeadStory({ story, edition, names, lang }: { story: EditionStory; editi
   );
 }
 
-function Briefing({ stories, edition, names, lang }: { stories: EditionStory[]; edition: EditionView; names: CategoryNames; lang: Lang }) {
+function Briefing({ stories, edition, names, lang, savedIds }: { stories: EditionStory[]; edition: EditionView; names: CategoryNames; lang: Lang; savedIds: Set<string> }) {
   if (stories.length === 0) return null;
   const [first, ...rest] = stories;
   return (
@@ -72,7 +83,10 @@ function Briefing({ stories, edition, names, lang }: { stories: EditionStory[]; 
         <div className="mt-8 grid gap-8 border-t-2 border-ink pt-8 lg:grid-cols-12">
           <article data-reveal className="lg:col-span-6">
             <StoryImage story={first} className="aspect-[16/9]" />
-            <Kicker story={first} names={names} lang={lang} className="mt-4" />
+            <div className="mt-4 flex items-start justify-between gap-3">
+              <Kicker story={first} names={names} lang={lang} className="min-w-0 pt-2" />
+              <SaveButton storyId={first.id} initialSaved={savedIds.has(first.id)} signedIn className="-mr-2" />
+            </div>
             <Headline story={first} lang={lang} className="mt-2 text-[1.75rem] font-[650] leading-[1.1] tracking-[-0.015em]" />
             <Summary story={first} lang={lang} className="mt-3" />
             <Depth story={first} depth={edition.readingDepth} lang={lang} />
@@ -84,7 +98,10 @@ function Briefing({ stories, edition, names, lang }: { stories: EditionStory[]; 
           <div className="space-y-6 lg:col-span-6 lg:border-l lg:border-ink/12 lg:pl-8">
             {rest.map((s) => (
               <article data-reveal key={s.id} className="border-t border-ink/12 pt-6 first:border-t-0 first:pt-0">
-                <Kicker story={s} names={names} lang={lang} />
+                <div className="flex items-start justify-between gap-3">
+                  <Kicker story={s} names={names} lang={lang} className="min-w-0 pt-2" />
+                  <SaveButton storyId={s.id} initialSaved={savedIds.has(s.id)} signedIn className="-mr-2 -mt-0.5" />
+                </div>
                 <Headline story={s} lang={lang} className="mt-2 text-[1.35rem] font-[650] leading-[1.15]" />
                 <Summary story={s} lang={lang} className="mt-2 text-[0.95rem]" clamp={edition.readingDepth === "quick"} />
                 {edition.readingDepth === "in_depth" && <Depth story={s} depth="balanced" lang={lang} />}
@@ -98,7 +115,7 @@ function Briefing({ stories, edition, names, lang }: { stories: EditionStory[]; 
   );
 }
 
-function Section({ section, edition, names, lang }: { section: EditionSection; edition: EditionView; names: CategoryNames; lang: Lang }) {
+function Section({ section, edition, names, lang, savedIds }: { section: EditionSection; edition: EditionView; names: CategoryNames; lang: Lang; savedIds: Set<string> }) {
   const tone =
     section.kind === "topic"
       ? categoryTag(section.key, names.order)
@@ -119,7 +136,10 @@ function Section({ section, edition, names, lang }: { section: EditionSection; e
         {section.stories.map((s) => (
           <article data-reveal key={s.id}>
             {s.imageUrl && <StoryImage story={s} className="mb-4 aspect-[16/9]" />}
-            <Kicker story={s} names={names} lang={lang} />
+            <div className="flex items-start justify-between gap-3">
+              <Kicker story={s} names={names} lang={lang} className="min-w-0 pt-2" />
+              <SaveButton storyId={s.id} initialSaved={savedIds.has(s.id)} signedIn className="-mr-2 -mt-0.5" />
+            </div>
             <Headline story={s} lang={lang} className="mt-2 text-[1.3rem] font-[650] leading-[1.15]" />
             <Summary story={s} lang={lang} className="mt-2 text-[0.95rem]" clamp={edition.readingDepth !== "in_depth"} />
             {edition.readingDepth === "in_depth" && <Depth story={s} depth="balanced" lang={lang} />}
@@ -157,7 +177,7 @@ function MustKnow({ stories, names, lang }: { stories: EditionStory[]; names: Ca
   );
 }
 
-export function Newspaper({ edition, names, lang, firstName }: Props) {
+export function Newspaper({ edition, names, lang, firstName, savedIds }: Props) {
   const L = LABELS[lang];
   const empty = !edition.lead;
 
@@ -223,10 +243,10 @@ export function Newspaper({ edition, names, lang, firstName }: Props) {
         </section>
       ) : (
         <>
-          {edition.lead && <LeadStory story={edition.lead} edition={edition} names={names} lang={lang} />}
-          <Briefing stories={edition.briefing} edition={edition} names={names} lang={lang} />
+          {edition.lead && <LeadStory story={edition.lead} edition={edition} names={names} lang={lang} saved={savedIds.has(edition.lead.id)} />}
+          <Briefing stories={edition.briefing} edition={edition} names={names} lang={lang} savedIds={savedIds} />
           {edition.sections.map((s) => (
-            <Section key={`${s.kind}-${s.key}`} section={s} edition={edition} names={names} lang={lang} />
+            <Section key={`${s.kind}-${s.key}`} section={s} edition={edition} names={names} lang={lang} savedIds={savedIds} />
           ))}
           <MustKnow stories={edition.mustKnow} names={names} lang={lang} />
         </>

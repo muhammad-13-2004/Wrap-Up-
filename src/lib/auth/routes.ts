@@ -4,6 +4,8 @@ export const PROTECTED_PREFIXES = [
   "/newspaper",
   "/preferences",
   "/saved",
+  "/discover",
+  "/search",
   "/reset-password",
 ] as const;
 
