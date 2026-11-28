@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Bookmark, Compass, LogOut, Newspaper, Search, SlidersHorizontal } from "lucide-react";
+import { Bookmark, Compass, Newspaper, Search, SlidersHorizontal } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { LogoutButton } from "@/components/pwa/logout-button";
 import { buttonStyles } from "@/components/ui/button";
-import { signOut } from "@/lib/auth/actions";
 import type { CurrentUser } from "@/lib/auth/dal";
 import { cn } from "@/lib/utils";
 
@@ -62,16 +62,7 @@ export function AppHeader({ user, current }: { user: CurrentUser; current?: AppR
             >
               {initials(user)}
             </span>
-            <form action={signOut}>
-              <button
-                type="submit"
-                aria-label="Log out"
-                className={cn(buttonStyles({ variant: "ghost", size: "sm" }), "gap-2 px-3")}
-              >
-                <LogOut className="size-4" />
-                <span className="hidden sm:inline">Log out</span>
-              </button>
-            </form>
+            <LogoutButton />
           </div>
         </div>
       </header>

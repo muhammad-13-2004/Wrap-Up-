@@ -11,7 +11,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "ingest": "node --env-file=.env.local scripts/ingest.mjs",
-    "process": "node --env-file=.env.local scripts/process.mjs"
+    "process": "node --env-file=.env.local scripts/process.mjs",
+    "smoke": "node --env-file-if-exists=.env.local scripts/smoke.mjs",
+    "check:permissions": "node --env-file-if-exists=.env.local scripts/check-permissions.mjs",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "@ai-sdk/groq": "^4.0.88",

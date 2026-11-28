@@ -9,10 +9,11 @@ import { buttonStyles } from "@/components/ui/button";
 /** Route-level error boundary. Shows the real message in development only. */
 export default function RouteError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  /** Re-fetches the page's data and renders it again (most errors here are temporary). */
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error(error);
@@ -34,13 +35,14 @@ export default function RouteError({
           We couldn&apos;t load this page. Try again, and if it keeps happening,
           come back in a few minutes.
         </p>
+        {!showDetail && error.digest && <p className="mt-3 text-xs text-muted">Reference: {error.digest}</p>}
         {showDetail && (
           <pre className="mt-6 max-w-2xl overflow-x-auto whitespace-pre-wrap rounded-2xl bg-ink/6 p-4 text-sm text-ink/80">
             {error.message}
           </pre>
         )}
         <div className="mt-10 flex flex-wrap gap-3">
-          <button type="button" onClick={reset} className={buttonStyles({ size: "lg" })}>
+          <button type="button" onClick={() => retry()} className={buttonStyles({ size: "lg" })}>
             <RotateCcw className="size-4" /> Try again
           </button>
           <Link href="/" className={buttonStyles({ variant: "ghost", size: "lg" })}>

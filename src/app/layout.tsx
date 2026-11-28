@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Manrope, Noto_Nastaliq_Urdu } from "next/font/google";
+import { Suspense } from "react";
+import { OfflineBanner, ServiceWorkerRegister } from "@/components/pwa/pwa-parts";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -31,6 +33,8 @@ export const metadata: Metadata = {
   description:
     "WrapUp is a personalized digital newspaper. Choose your interests, region and language, and read a daily edition made around you, with every story linked to its original publishers.",
   applicationName: "WrapUp",
+  appleWebApp: { capable: true, title: "WrapUp", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -53,7 +57,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: jsFlag }} />
       </head>
-      <body className="min-h-dvh text-ink">{children}</body>
+      <body className="min-h-dvh text-ink">
+        <OfflineBanner />
+        {children}
+        <Suspense fallback={null}>
+          <ServiceWorkerRegister />
+        </Suspense>
+      </body>
     </html>
   );
 }

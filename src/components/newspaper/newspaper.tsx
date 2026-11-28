@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Languages, SlidersHorizontal } from "lucide-react";
+import { InstallApp } from "@/components/pwa/pwa-parts";
 import { SaveButton } from "@/components/stories/save-button";
 import type { EditionSection, EditionStory, EditionView } from "@/lib/editions/service";
 import { cn } from "@/lib/utils";
@@ -273,6 +274,7 @@ export function Newspaper({ edition, names, lang, firstName, savedIds }: Props) 
           </dl>
           <div className="flex flex-wrap items-center gap-3">
             <RefreshButton availableAt={edition.refreshAvailableAt} />
+            <InstallApp />
             <Link href="/preferences" className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-ink/70 hover:text-ink">
               <SlidersHorizontal className="size-4" /> Preferences
             </Link>

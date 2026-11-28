@@ -13,6 +13,7 @@ import {
   resetPasswordSchema,
   signupSchema,
 } from "@/lib/validation/auth";
+import { clientIp, LIMITS, limitKey, rateLimit, type LimitRule } from "@/lib/http/rate-limit";
 import { describeAuthError } from "./errors";
 import { landingPathFor, ONBOARDING, safeNextPath } from "./routes";
 
@@ -42,6 +43,18 @@ function callbackUrl(origin: string, next: string) {
   return `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
 }
 
+/** Per-IP (and per-email when given) attempt limit. Returns an error result when over it. */
+async function tooMany(rule: LimitRule, email?: string): Promise<AuthResult | null> {
+  const ip = await clientIp();
+  const checks = [rateLimit(rule, limitKey(rule, ip, email))];
+  // A looser per-IP cap stops one address cycling through many emails.
+  if (email) checks.push(rateLimit({ ...rule, name: `${rule.name}-ip`, limit: rule.limit * 3 }, limitKey({ name: `${rule.name}-ip` }, ip)));
+  for (const result of await Promise.all(checks)) {
+    if (!result.ok) return { ok: false, error: result.message, code: "rate_limited" };
+  }
+  return null;
+}
+
 async function onboardingCompleted(supabase: SupabaseClient, userId: string) {
   const { data } = await supabase
     .from("profiles")
@@ -60,6 +73,8 @@ export async function signIn(input: unknown, next?: string | null): Promise<Auth
   if (!getSupabaseEnv()) return { ok: false, error: SUPABASE_NOT_CONFIGURED };
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
+  const limited = await tooMany(LIMITS.signIn, parsed.data.email);
+  if (limited) return limited;
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
@@ -75,6 +90,8 @@ export async function signUp(input: unknown, interest?: string | null): Promise<
   if (!parsed.success) return INVALID_INPUT;
 
   const { fullName, email, password } = parsed.data;
+  const limited = await tooMany(LIMITS.signUp);
+  if (limited) return limited;
   const destination = onboardingPath(interest);
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signUp({
@@ -98,6 +115,8 @@ export async function resendConfirmation(email: unknown, interest?: string | nul
   if (!getSupabaseEnv()) return { ok: false, error: SUPABASE_NOT_CONFIGURED };
   const parsed = emailField.safeParse(email);
   if (!parsed.success) return INVALID_INPUT;
+  const limited = await tooMany(LIMITS.emailLink, parsed.data);
+  if (limited) return limited;
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.resend({
@@ -113,6 +132,8 @@ export async function requestPasswordReset(input: unknown): Promise<AuthResult> 
   if (!getSupabaseEnv()) return { ok: false, error: SUPABASE_NOT_CONFIGURED };
   const parsed = forgotPasswordSchema.safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
+  const limited = await tooMany(LIMITS.emailLink, parsed.data.email);
+  if (limited) return limited;
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
@@ -129,6 +150,8 @@ export async function updatePassword(input: unknown): Promise<AuthResult> {
   if (!getSupabaseEnv()) return { ok: false, error: SUPABASE_NOT_CONFIGURED };
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
+  const limited = await tooMany(LIMITS.passwordUpdate);
+  if (limited) return limited;
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.updateUser({ password: parsed.data.password });

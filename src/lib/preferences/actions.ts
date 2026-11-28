@@ -1,5 +1,6 @@
 "use server";
 
+import { LIMITS, limitKey, rateLimit } from "@/lib/http/rate-limit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HOME_FOR_USER } from "@/lib/auth/routes";
 import { getSupabaseEnv, SUPABASE_NOT_CONFIGURED } from "@/lib/supabase/env";
@@ -151,6 +152,8 @@ export async function updatePreferences(input: unknown): Promise<PreferenceResul
   const session = await signedInClient();
   if (!session.ok) return { ok: false, error: session.error };
   const { supabase, userId } = session;
+  const limit = await rateLimit(LIMITS.preferences, limitKey(LIMITS.preferences, userId));
+  if (!limit.ok) return { ok: false, error: limit.message };
 
   const parsed = preferencesFormSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check your choices." };

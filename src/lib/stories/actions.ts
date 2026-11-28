@@ -1,6 +1,7 @@
 "use server";
 
 import { getCurrentUser } from "@/lib/auth/dal";
+import { LIMITS, limitKey, rateLimit } from "@/lib/http/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isStoryId } from "./filters";
 
@@ -13,6 +14,8 @@ export async function setStorySaved(storyId: string, saved: boolean): Promise<Sa
   }
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "Log in to save stories.", signedOut: true };
+  const limit = await rateLimit(LIMITS.save, limitKey(LIMITS.save, user.id));
+  if (!limit.ok) return { ok: false, error: limit.message };
 
   const db = await createSupabaseServerClient();
   const { error } = saved

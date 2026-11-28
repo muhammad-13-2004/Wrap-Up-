@@ -1,6 +1,7 @@
 "use server";
 
 import { getCurrentUser } from "@/lib/auth/dal";
+import { LIMITS, limitKey, rateLimit } from "@/lib/http/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getTodayEdition } from "./service";
 
@@ -11,6 +12,8 @@ export async function refreshEdition(): Promise<RefreshResult> {
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "Your session has ended. Log in again to continue." };
   if (!user.onboardingCompleted) return { ok: false, error: "Finish setting up your newspaper first." };
+  const limit = await rateLimit(LIMITS.editionRefresh, limitKey(LIMITS.editionRefresh, user.id));
+  if (!limit.ok) return { ok: false, error: limit.message };
 
   try {
     const result = await getTodayEdition(await createSupabaseServerClient(), user.id, "refresh");

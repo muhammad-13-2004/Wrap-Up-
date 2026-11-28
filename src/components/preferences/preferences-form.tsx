@@ -5,7 +5,8 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react
 import { Loader2, LogOut } from "lucide-react";
 import { ArrowBadge, buttonStyles } from "@/components/ui/button";
 import { FormAlert, TextInput } from "@/components/ui/field";
-import { signOut } from "@/lib/auth/actions";
+import { InstallApp } from "@/components/pwa/pwa-parts";
+import { LogoutButton } from "@/components/pwa/logout-button";
 import { updatePreferences } from "@/lib/preferences/actions";
 import type { InterestNode, UserPreferences } from "@/lib/preferences/types";
 import { cn } from "@/lib/utils";
@@ -183,11 +184,15 @@ export function PreferencesForm({
               <p className="text-sm font-bold">Email</p>
               <p className="break-all text-ink/75">{email}</p>
             </div>
-            <form action={signOut}>
-              <button type="submit" className={cn(buttonStyles({ variant: "outline", size: "md" }), "gap-2")}>
+            <div className="flex flex-wrap items-center gap-3">
+              <LogoutButton className={cn(buttonStyles({ variant: "outline", size: "md" }), "gap-2")}>
                 <LogOut className="size-4" /> Log out
-              </button>
-            </form>
+              </LogoutButton>
+              <InstallApp />
+            </div>
+            <p className="text-xs leading-relaxed text-muted">
+              Logging out also removes the pages kept on this device for offline reading.
+            </p>
           </div>
         </Section>
       </div>

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Compass } from "lucide-react";
 import { AppHeader } from "@/components/app/app-header";
 import { categoryNames, type Lang } from "@/components/newspaper/labels";
+import { OfflineSync } from "@/components/pwa/offline-sync";
 import { LocalDate } from "@/components/stories/local-date";
 import { EmptyNote, GridSkeleton, PageMasthead } from "@/components/stories/page-parts";
 import { StoryCard } from "@/components/stories/story-card";
@@ -42,6 +43,7 @@ async function SavedContent({ searchParams }: Pick<PageProps<"/saved">, "searchP
         {total > 0
           ? `${total} ${total === 1 ? "story" : "stories"} saved to your account. Tap the bookmark on any story to add or remove it.`
           : "Stories you bookmark are kept in your account, on every device you sign in on."}
+        {items.length > 0 && <OfflineSync storyIds={items.map((i) => i.story.id)} />}
       </PageMasthead>
 
       <section className="wrap py-10 pb-16" aria-label="Saved stories">

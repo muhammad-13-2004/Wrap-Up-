@@ -2,70 +2,140 @@
 
 **Your world. Your news. Your WrapUp.**
 
-WrapUp is a personalized digital newspaper. Readers choose their interests,
-region (Pakistan, global or both) and language (English or Urdu), and get a
-daily edition built around them, with every story linked to its original
-publishers.
+WrapUp is a personalised daily newspaper. Readers pick their interests, region
+(Pakistan, global or both), language (English or Urdu) and reading depth, and
+get an edition built around them from real reporting. Stories from different
+publishers are grouped together, summarised by AI using only what those
+publishers reported, and every story links back to its original sources.
 
-## Status
+Nothing is faked: no mock news, no invented AI output. When something isn't set
+up yet, the app says so.
 
-| Stage | Scope | State |
-| --- | --- | --- |
-| 1 | Design system, landing page, auth screens (UI) | Done |
-| 2 | Real Supabase Auth (signup, verification, login, reset, protected routes) | Next |
-| 3 | Onboarding and preferences saved in Supabase | Planned |
-| 4+ | RSS ingestion, AI summaries, editions, discover, search, saved, PWA | Planned |
+## What it does
 
-The auth forms validate input but are **not connected yet**: submitting shows
-an explicit "Sign-in isn't connected yet" message. Nothing is faked. The
-landing page's "Today's front page" shows an honest "presses aren't running"
-notice until news ingestion exists.
+- **Accounts**: sign up with email confirmation, log in, reset a password
+  (Supabase Auth).
+- **Onboarding and preferences**: 15 topics with 47 subtopics, coverage and
+  region, English or Urdu, reading depth, edition time.
+- **News collection**: 25 RSS feeds (Dawn, Express Tribune, Business Recorder,
+  APP, Geo, Jang, Express Urdu, BBC Urdu, BBC, NPR, TechCrunch, The Verge, Ars
+  Technica, ScienceDaily), normalised and de-duplicated.
+- **AI processing**: multilingual embeddings group articles about the same
+  event (English and Urdu together); an LLM writes the summary, why it
+  matters, claims attributed to who made them, and what's still unclear.
+  Spending caps per run and per day.
+- **Daily edition** (`/newspaper`): ranked by interests, place, freshness,
+  importance and variety, with a "why you're seeing this" note on each pick.
+  Read it in English or Urdu.
+- **Story page** (`/story/[id]`): the full story with every source.
+- **Discover** (`/discover`), **Search** (`/search`), **Saved** (`/saved`).
+- **Installable app**: works offline for pages you've opened and your saved
+  stories.
 
 ## Stack
 
-- Next.js 16 (App Router, Cache Components), React 19, TypeScript (strict)
-- Tailwind CSS v4 with an editorial token set in `src/app/globals.css`
-- GSAP + ScrollTrigger + SplitText via `@gsap/react`
-- React Hook Form + Zod, Lucide icons
-- Fonts: Fraunces (headlines), Manrope (UI and body), Noto Nastaliq Urdu
+- Next.js 16 (App Router, Cache Components, Partial Prefetching), React 19,
+  TypeScript (strict)
+- Supabase: Postgres with Row Level Security, Auth, pgvector, full-text search
+- Groq (`openai/gpt-oss-20b`) for summaries; Cloudflare Workers AI
+  (`@cf/baai/bge-m3`) for embeddings; Ollama as a local alternative for both
+- Tailwind CSS v4, GSAP, React Hook Form + Zod, Lucide
+- Vitest
 
-## Getting started
+## Run it locally
+
+You need Node 20+ and a Supabase project.
 
 ```bash
 npm install
-cp .env.example .env.local   # nothing required for Stage 1
-npm run dev                  # http://localhost:3000
+cp .env.example .env.local      # then fill it in (see below)
+npm run dev                     # http://localhost:3000
 ```
 
-Scripts: `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`.
+1. **Database**: in the Supabase dashboard → SQL Editor, run every file in
+   `supabase/migrations/` **in order** (0001 → 0007). Each is safe to run
+   again.
+2. **Environment**: fill in `.env.local`. The table in
+   [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#3-environment-variables) explains
+   every variable.
+3. **News**: with the dev server running:
+   ```bash
+   npm run ingest                              # fetch the RSS feeds
+   npm run process -- --limit 40 --summaries 10   # group + summarise (uses AI credits)
+   ```
+4. Sign up, confirm your email, finish onboarding, and your edition appears.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` / `npm start` | Production build / server |
+| `npm run typecheck` | Route types + TypeScript |
+| `npm run lint` | ESLint |
+| `npm test` | Unit tests (Vitest) |
+| `npm run smoke` | End-to-end smoke test against a running server (`BASE_URL=…` for a deployment) |
+| `npm run check:permissions` | Checks the live database's permissions as a signed-out visitor |
+| `npm run ingest` | Runs one news collection on the local server |
+| `npm run process` | Runs one AI processing batch (`--limit`, `--summaries`, `--sources`, `--stories`) |
+| `npm run icons` | Regenerates the app icons from the logo mark |
+
+## How it fits together
+
+```
+RSS feeds ──► /api/ingest ──► news_articles
+                                   │
+                    /api/process (embeddings + LLM, capped)
+                                   ▼
+                     stories ◄── story_sources
+                                   │
+          /api/editions/scheduled + on first visit (ranking, no AI)
+                                   ▼
+                     editions ──► /newspaper, /story, /discover, /search, /saved
+```
+
+The three `/api/*` jobs are protected by `CRON_SECRET` and meant to run hourly
+(see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#6-hourly-jobs)).
 
 ## Project layout
 
 ```
 src/
-  app/                      routes (landing, (auth)/login|signup|forgot-password)
-  components/
-    brand/                  logo, stamp, client-side edition date
-    site/                   header (desktop + mobile menu), footer, dateline
-    landing/                landing page sections
-    auth/                   auth shell, forms, illustrations
-    ui/                     button styles, form fields, alerts
+  app/                 routes: landing, auth, onboarding, newspaper, story,
+                       discover, search, saved, preferences, offline, api/*
+  components/          UI by feature (newspaper, stories, preferences, pwa, …)
   lib/
-    animation/              GSAP registration + reusable motion helpers
-    auth/auth-service.ts    single entry point the forms call (Supabase in Stage 2)
-    content/categories.ts   landing categories (slugs match onboarding interests)
-    validation/auth.ts      Zod schemas for auth forms
+    ai/                provider layer (Groq, Cloudflare, Ollama)
+    auth/              server actions, session helpers, safe redirects
+    editions/          building and scheduling daily editions
+    http/              cron auth, rate limits
+    ingestion/         feed registry, fetch, parse, normalise, de-duplicate
+    personalization/   ranking (pure, tested)
+    processing/        clustering, prompts, summaries
+    pwa/               service worker messaging, install prompt
+    stories/           story queries, filters, saved stories
+public/sw.js           service worker (offline reading)
+supabase/migrations/   database schema, policies and functions, in order
+scripts/               ingest, process, smoke test, permission check, icons
+context.md             build log: what's done, decisions, gotchas
 ```
 
-## Motion
+## Security and privacy
 
-All decorative motion goes through `useEditorialMotion`
-(`src/lib/animation/motion.ts`), which runs inside a GSAP context scoped to the
-component, only when `prefers-reduced-motion: no-preference`, and reverts
-everything on unmount. Elements marked `data-intro` start hidden only when JS
-is running and motion is allowed, so there is no flash and no hidden content
-for reduced-motion or no-JS readers.
+- Every table has Row Level Security. Readers can only see and change their
+  own preferences, editions and saved stories; news and stories are public.
+  `npm run check:permissions` verifies this against the live database.
+- The secret key and AI keys are server-only. Reader data is never sent to the
+  AI; only public headlines and descriptions are.
+- Rate limits on sign-in, sign-up, email links, saving, preferences, search
+  suggestions and edition refreshes. They're shared through the database, and
+  store hashed keys, never raw IP addresses or emails.
+- Security headers on every response (no framing, no MIME sniffing, a strict
+  referrer policy).
+- Pages kept for offline reading are deleted on logout.
 
-Scroll entrances use `fromTo` with explicit end values so an element always
-settles at rest. GSAP never animates an element that also has a CSS transform
-transition, or a node owned by a Suspense-streamed child.
+## Deploying
+
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**: Vercel, Supabase, environment
+variables, email, and hourly scheduling for news collection, AI processing and
+editions.
