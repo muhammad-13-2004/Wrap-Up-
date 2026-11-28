@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     // would put passwords from the auth actions into the terminal.
     serverFunctions: false,
   },
+  devIndicators: false,
   partialPrefetching: true,
   poweredByHeader: false,
   async headers() {

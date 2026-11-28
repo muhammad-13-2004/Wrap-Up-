@@ -37,7 +37,7 @@ async function NewspaperContent({ searchParams }: Pick<PageProps<"/newspaper">, 
   const lang: Lang = requested === "ur" || requested === "en" ? requested : edition.language;
 
   const names = categoryNames(catalog);
-  const storyIds = [edition.lead, ...edition.briefing, ...edition.sections.flatMap((s) => s.stories)]
+  const storyIds = [edition.lead, ...edition.briefing, ...edition.sections.flatMap((s) => s.stories), ...edition.mustKnow]
     .filter((s): s is NonNullable<typeof s> => Boolean(s))
     .map((s) => s.id);
   // Bookmarks are a nice-to-have here: before migration 0006, show none rather than fail.
