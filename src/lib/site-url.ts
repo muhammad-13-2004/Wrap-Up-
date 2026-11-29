@@ -58,5 +58,5 @@ export function resolveSiteUrl(env: Env, request: RequestOrigin = {}): string {
     const fromHost = normalise(`${proto}://${host}`);
     if (fromHost) return fromHost;
   }
-  return "http://localhost:3000";
+  return "https://wrapup-cye.vercel.app/";
 }
