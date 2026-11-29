@@ -14,6 +14,7 @@ import {
   signupSchema,
 } from "@/lib/validation/auth";
 import { clientIp, LIMITS, limitKey, rateLimit, type LimitRule } from "@/lib/http/rate-limit";
+import { resolveSiteUrl } from "@/lib/site-url";
 import { describeAuthError } from "./errors";
 import { landingPathFor, ONBOARDING, safeNextPath } from "./routes";
 
@@ -28,15 +29,14 @@ export type AuthResult =
 
 const INVALID_INPUT: AuthResult = { ok: false, error: "Please check the form and try again." };
 
+/** This deployment's public address for email links (see src/lib/site-url.ts). */
 async function siteOrigin() {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) return configured.replace(/\/$/, "");
   const h = await headers();
-  const origin = h.get("origin");
-  if (origin) return origin;
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
+  return resolveSiteUrl(process.env, {
+    origin: h.get("origin"),
+    host: h.get("x-forwarded-host") ?? h.get("host"),
+    proto: h.get("x-forwarded-proto"),
+  });
 }
 
 function callbackUrl(origin: string, next: string) {

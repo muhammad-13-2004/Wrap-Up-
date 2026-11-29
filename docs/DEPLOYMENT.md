@@ -38,12 +38,18 @@ Allow about 30 minutes. You'll need accounts on
 
 Authentication → **URL Configuration**:
 
-- **Site URL**: your production address, e.g. `https://wrapup.example.com`.
+- **Site URL**: your production address, e.g. `https://wrapup.vercel.app`.
 - **Redirect URLs**: add
-  - `https://wrapup.example.com/auth/callback`
-  - `http://localhost:3000/auth/callback` (for local development)
+  - `https://wrapup.vercel.app/**`
+  - `http://localhost:3000/**` (for local development)
   - optionally your Vercel preview pattern, e.g.
-    `https://*-your-team.vercel.app/auth/callback`
+    `https://*-your-team.vercel.app/**`
+
+WrapUp asks Supabase to send each email link to `SITE_URL` (localhost in
+development, your Vercel address in production). **Supabase only does that
+if the address matches a Redirect URL above; otherwise it silently uses the
+Site URL instead.** That's why emails point at localhost when the Site URL is
+still `http://localhost:3000` or the Vercel address isn't in the list.
 
 Authentication → **Providers → Email**: keep *Confirm email* on.
 
@@ -67,7 +73,7 @@ browser.
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase → Project Settings → API → Project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes | Same page, publishable key (`sb_publishable_…`). Public by design; data is protected by RLS |
 | `SUPABASE_SECRET_KEY` | yes | API Keys → secret key (`sb_secret_…`). **Server only.** Used by the news jobs, scheduled editions and rate limits |
-| `NEXT_PUBLIC_SITE_URL` | yes in production | Your public address, e.g. `https://wrapup.example.com`. Used in confirmation and reset emails |
+| `SITE_URL` | yes | Address used in confirmation and reset emails. `.env.local`: `http://localhost:3000`. Vercel (Production): your deployed address, e.g. `https://wrapup.vercel.app`. If unset on Vercel, Vercel's own production URL is used; a localhost value is ignored there. (`NEXT_PUBLIC_SITE_URL` is the older name and still works.) |
 | `CRON_SECRET` | yes | A long random string (at least 24 characters) that protects the hourly jobs. Generate one: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `GROQ_API_KEY` | yes | console.groq.com → API Keys |
 | `AI_PROVIDER` | no | `groq` (default) or `ollama` |
@@ -89,7 +95,9 @@ browser.
    detected as Next.js; no build settings need changing.
 2. Add the environment variables from step 3.
 3. Deploy. Then add your domain under Settings → Domains, and make sure
-   `NEXT_PUBLIC_SITE_URL` and the Supabase URL settings (step 2) use it.
+   `SITE_URL` and the Supabase URL settings (step 2) use it. Environment
+   variable changes take effect on the next deployment (Deployments → ⋯ →
+   Redeploy).
 4. The three job routes set `maxDuration = 60` seconds. That fits the Hobby
    plan; keep processing batches at about 40 articles so a run finishes in
    time.
@@ -209,7 +217,7 @@ After changing `public/sw.js`, bump its `VERSION` so old caches are cleared.
 | --- | --- |
 | A page says to run a migration | That migration hasn't been run in this Supabase project |
 | Sign-up email never arrives | Built-in email limit reached: set up SMTP (step 2) |
-| Email link goes to localhost | `NEXT_PUBLIC_SITE_URL` or the Supabase Site URL isn't your domain |
+| Email link goes to localhost | The Vercel address isn't in Supabase's Redirect URLs (Supabase then falls back to its Site URL), or the Site URL is still localhost. Also check `SITE_URL` in Vercel and redeploy |
 | `/api/ingest` returns 503 | `CRON_SECRET` or `SUPABASE_SECRET_KEY` isn't set in Vercel |
 | `/api/process` says the daily AI limit is reached | `AI_MAX_CALLS_PER_DAY` reached; resets at midnight UTC |
 | Editions are empty | No processed stories yet: run `/api/process` a few times |
