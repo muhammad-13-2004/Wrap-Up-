@@ -2,6 +2,8 @@
 
 **Your world. Your news. Your WrapUp.**
 
+![WrapUp home page: "The news you care about. Curated for you."](assets/wrapup-home.png)
+
 WrapUp is a personalised daily newspaper. Readers pick their interests, region
 (Pakistan, global or both), language (English or Urdu) and reading depth, and
 get an edition built around them from real reporting. Stories from different
